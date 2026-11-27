@@ -1,0 +1,8 @@
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+.vetri_hafiza.json
+.vetri_sohbetler.json

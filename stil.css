@@ -1,0 +1,150 @@
+/* V.E.T.R.I. HUD temasi. --acc: secili karakterin rengi, --think: dusunme rengi (app.py ayarlar) */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap');
+.stApp{background:radial-gradient(circle at 50% 18%,#0b1830 0%,#050912 55%,#03050a 100%);color:#d6ebff}
+[data-testid="stHeader"]{background:transparent}
+#MainMenu,footer,[data-testid="stMainMenu"],[data-testid="stAppDeployButton"],[data-testid="stDecoration"],
+[data-testid="stStatusWidget"]{display:none!important}
+/* yan panel kapatilinca geri acma butonu gorunur kalsin */
+[data-testid="stSidebarCollapsedControl"],[data-testid="stExpandSidebarButton"],[data-testid="collapsedControl"]{
+  display:flex!important;visibility:visible!important;opacity:1!important;z-index:999999}
+:is([data-testid="stSidebarCollapsedControl"],[data-testid="stExpandSidebarButton"],[data-testid="collapsedControl"]) button,
+[data-testid="stExpandSidebarButton"]{color:rgb(var(--acc))!important;background:rgba(10,22,44,.85)!important;
+  border:1px solid rgba(var(--acc),.6)!important;border-radius:10px!important;box-shadow:0 0 14px rgba(var(--acc),.35)}
+.block-container{padding-top:1.2rem;max-width:820px}
+html,body,.stApp,.stMarkdown,p,li,label,textarea,input,button{font-family:'Rajdhani','Segoe UI',sans-serif!important;font-size:17px}
+code,pre{font-family:Consolas,monospace!important}
+
+/* ---- HUD ust kisim: baslik + donen halkali cekirdek ---- */
+.hud{display:flex;flex-direction:column;align-items:center;margin-bottom:6px}
+.hud-baslik{font-family:'Orbitron',sans-serif;font-weight:700;letter-spacing:.55em;font-size:22px;padding-left:.55em;
+  color:rgb(var(--c));text-shadow:0 0 18px rgba(var(--c),.8)}
+.hud-alt{font-size:12px;letter-spacing:.25em;opacity:.45;margin-top:2px;text-align:center}
+.orb{position:relative;width:150px;height:150px;margin:16px 0 8px}
+.orb>div{position:absolute;border-radius:50%;inset:0;margin:auto}
+.halo{width:240px!important;height:240px!important;left:-45px!important;top:-45px!important;
+  background:radial-gradient(circle,rgba(var(--c),.28) 0%,rgba(var(--c),.08) 45%,transparent 70%)}
+.r1{width:150px;height:150px;border:3px dashed rgba(var(--c),.9);box-shadow:0 0 18px rgba(var(--c),.6);animation:don calc(14s/var(--h)) linear infinite}
+.r2{width:122px;height:122px;border:2px dotted rgba(var(--c),.8);animation:don calc(9s/var(--h)) linear infinite reverse}
+.r3{width:172px;height:172px;left:-11px!important;top:-11px!important;
+  background:repeating-conic-gradient(rgba(var(--c),.7) 0 1.2deg,transparent 1.2deg 6deg);
+  -webkit-mask:radial-gradient(circle,transparent 80px,#000 81px);mask:radial-gradient(circle,transparent 80px,#000 81px);
+  opacity:.55;animation:don calc(40s/var(--h)) linear infinite}
+.cekirdek{width:78px;height:78px;background:radial-gradient(circle,#fff 0%,rgba(var(--c),.95) 35%,rgba(var(--c),.15) 100%);
+  box-shadow:0 0 40px rgba(var(--c),.9),0 0 90px rgba(var(--c),.45);animation:nabiz calc(2.4s/var(--h)) ease-in-out infinite}
+.ic{width:56px;height:56px;border:1.5px solid rgba(255,255,255,.5)}
+.durum{font-family:'Orbitron',sans-serif;font-size:13px;letter-spacing:.35em;padding-left:.35em;color:rgb(var(--c));
+  text-shadow:0 0 12px rgba(var(--c),.9)}
+@keyframes don{to{transform:rotate(360deg)}}
+@keyframes nabiz{0%,100%{transform:scale(.94)}50%{transform:scale(1.06)}}
+
+/* ---- Mesaj balonlari (avatarlar gizli; ayrim renk ve hizayla) ---- */
+[data-testid^="stChatMessageAvatar"],[data-testid="stChatMessage"] > img{display:none!important}
+[data-testid="stChatMessage"]{background:rgba(12,24,46,.55);border:1px solid rgba(var(--acc),.22);border-radius:16px;
+  padding:12px 16px;margin-bottom:10px;backdrop-filter:blur(6px);width:fit-content;max-width:88%}
+[data-testid="stChatMessage"]:has(.m-bot){box-shadow:0 0 18px rgba(var(--acc),.12);border-left:3px solid rgba(var(--acc),.85)}
+[data-testid="stChatMessage"]:has(.m-user){margin-left:auto;text-align:right;
+  background:rgba(var(--acc),.13);border-color:rgba(var(--acc),.45);border-right:3px solid rgb(var(--acc))}
+[data-testid="stChatMessage"]:has(.m-user) [data-testid="stChatMessageContent"]{text-align:right}
+.etiket-bot,.etiket-user{display:block;font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.25em;
+  color:rgb(var(--acc));opacity:.7;margin-bottom:2px}
+.yaziyor{font-family:'Orbitron',sans-serif;font-size:13px;letter-spacing:.2em;color:rgb(var(--think));text-shadow:0 0 10px rgba(var(--think),.8)}
+.yaziyor span{animation:nokta 1.2s infinite;opacity:0}
+.yaziyor span:nth-child(2){animation-delay:.2s}.yaziyor span:nth-child(3){animation-delay:.4s}
+@keyframes nokta{0%,100%{opacity:0}40%{opacity:1}}
+
+/* ---- Mesaj kutusu ---- */
+[data-testid="stBottom"],[data-testid="stBottom"]>div{background:transparent!important}
+[data-testid="stChatInput"]{background:rgba(10,22,44,.85)!important;border:1px solid rgba(var(--acc),.55)!important;
+  border-radius:14px!important;box-shadow:0 0 22px rgba(var(--acc),.18)}
+[data-testid="stChatInput"] textarea{color:#e8f3ff!important}
+
+/* ---- Yan panel ---- */
+[data-testid="stSidebar"]{background:linear-gradient(180deg,rgba(8,18,36,.97),rgba(4,8,16,.97));border-right:1px solid rgba(var(--acc),.3)}
+.yan-baslik{font-family:'Orbitron',sans-serif;letter-spacing:.3em;font-size:18px;color:rgb(var(--acc));text-shadow:0 0 14px rgba(var(--acc),.7)}
+.yan-etiket{font-size:11px;letter-spacing:.25em;opacity:.5;margin:14px 0 6px}
+[data-testid="stSidebar"] [role="radiogroup"] label{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);
+  border-radius:10px;padding:8px 10px;margin-bottom:6px;width:100%;transition:.2s}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked){border-color:rgba(var(--acc),.8);
+  background:rgba(var(--acc),.12);box-shadow:0 0 14px rgba(var(--acc),.25)}
+.st-key-yeni_btn button{width:100%;background:transparent;border:1px solid rgba(var(--acc),.7);
+  color:rgb(var(--acc));font-family:'Orbitron',sans-serif!important;letter-spacing:.15em;border-radius:10px}
+.st-key-yeni_btn button:hover{background:rgba(var(--acc),.15);box-shadow:0 0 16px rgba(var(--acc),.4)}
+/* sohbet listesi (butonlar anahtarlarindan secilir: ac_<id>, sil_<id>) */
+[class*="st-key-ac_"] button{width:100%;justify-content:flex-start;text-align:left;background:rgba(255,255,255,.03);
+  border:1px solid rgba(255,255,255,.07);color:#b9cde4;border-radius:8px;padding:4px 10px;min-height:0}
+[class*="st-key-ac_"] button p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+[class*="st-key-ac_"] button:hover{border-color:rgba(var(--acc),.5);color:#e8f3ff}
+[class*="st-key-ac_"] :is(button[kind="primary"],[data-testid="stBaseButton-primary"]){border-color:rgba(var(--acc),.85)!important;
+  background:rgba(var(--acc),.14)!important;color:#fff!important;box-shadow:0 0 10px rgba(var(--acc),.25)}
+[class*="st-key-sil_"] button{width:100%;background:transparent;border:1px solid rgba(255,255,255,.07);color:#6f839c;
+  border-radius:8px;padding:4px 0;min-height:0}
+[class*="st-key-sil_"] button:hover{color:#ff7a7a;border-color:#ff7a7a}
+/* belge */
+.belge-kutu{border:1px solid rgba(var(--acc),.35);border-left:3px solid rgb(var(--acc));border-radius:8px;padding:6px 10px;
+  font-size:14px;background:rgba(var(--acc),.06);word-break:break-all}
+.belge-kutu span{opacity:.6;font-size:13px}
+.st-key-belge_sil_btn button{background:transparent;border:1px solid rgba(255,255,255,.12);color:#8aa0bb;border-radius:8px;
+  padding:2px 10px;min-height:0;font-size:14px}
+.st-key-belge_sil_btn button:hover{color:#ff7a7a;border-color:#ff7a7a}
+.belge-cip{display:inline-block;margin:0 0 10px;padding:3px 12px;border-radius:20px;font-size:13px;letter-spacing:.05em;
+  border:1px solid rgba(var(--acc),.45);color:rgb(var(--acc));background:rgba(var(--acc),.07)}
+[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"],[data-testid="stSidebar"] [data-testid="stAudioInput"]{
+  background:rgba(255,255,255,.03);border:1px dashed rgba(var(--acc),.35);border-radius:10px}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{background:rgba(255,255,255,.04);border-radius:8px}
+/* son cevabin altindaki eylem butonlari */
+:is(.st-key-yeniden_btn,.st-key-duzenle_btn,.st-key-tekrar_btn,.st-key-duzenle_iptal_btn) button{background:transparent;
+  border:1px solid rgba(var(--acc),.3);color:rgba(var(--acc),.95);border-radius:8px;padding:2px 12px;min-height:0;font-size:14px}
+:is(.st-key-yeniden_btn,.st-key-duzenle_btn,.st-key-tekrar_btn,.st-key-duzenle_iptal_btn) button:hover{
+  background:rgba(var(--acc),.12);border-color:rgba(var(--acc),.7)}
+.st-key-duzenle_gonder_btn button{background:rgba(var(--acc),.2)!important;border:1px solid rgb(var(--acc))!important;
+  color:#fff!important;border-radius:8px;padding:2px 12px;min-height:0;font-size:14px}
+.st-key-duzenle_metin textarea{background:rgba(10,22,44,.85)!important;border:1px solid rgba(var(--acc),.5)!important;color:#e8f3ff!important}
+.bos-liste{font-size:14px;opacity:.45}
+
+/* ---- MASKOT: kucuk V.E.T.R.I. dronu (sadece CSS) ----
+   Sohbet sutununun ustune gelmesin diye sadece ekranin sag kenarindaki bos seritte gezinir. */
+.maskot{position:fixed;inset:0;pointer-events:none;z-index:40}
+.maskot-yol{position:absolute;right:24px;top:70vh;animation:gezin 40s ease-in-out infinite}
+@keyframes gezin{0%{right:24px;top:70vh}25%{right:48px;top:32vh}50%{right:12px;top:15vh}
+  75%{right:44px;top:50vh}100%{right:24px;top:70vh}}
+.maskot-yon{animation:yon 40s step-end infinite}
+@keyframes yon{0%{transform:scaleX(-1)}25%{transform:scaleX(1)}50%{transform:scaleX(-1)}75%{transform:scaleX(1)}100%{transform:scaleX(1)}}
+.govde{position:relative;width:58px;height:66px;animation:suzul 2.6s ease-in-out infinite}
+@keyframes suzul{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-9px) rotate(4deg)}}
+.kafa{position:absolute;left:5px;top:12px;width:48px;height:40px;border-radius:16px 16px 18px 18px;
+  background:linear-gradient(160deg,#eef8ff,#93abc9);box-shadow:0 0 18px rgba(var(--c),.55),inset -4px -6px 0 rgba(0,0,0,.14)}
+.vizor{position:absolute;left:6px;top:9px;width:36px;height:20px;border-radius:10px;background:#071226;
+  box-shadow:inset 0 0 8px rgba(var(--c),.7);overflow:hidden}
+.goz{position:absolute;left:17px;top:5px;width:13px;height:10px;border-radius:6px;background:rgb(var(--c));
+  box-shadow:0 0 10px rgb(var(--c));animation:kirp 4.5s infinite,bak 9s ease-in-out infinite}
+@keyframes kirp{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes bak{0%,100%{left:17px}30%{left:21px}60%{left:8px}}
+.anten{position:absolute;left:28px;top:0;width:2px;height:13px;background:#93abc9}
+.anten::after{content:"";position:absolute;left:-3px;top:-6px;width:8px;height:8px;border-radius:50%;
+  background:rgb(var(--c));box-shadow:0 0 10px rgb(var(--c));animation:isik 1.6s infinite}
+@keyframes isik{0%,100%{opacity:1}50%{opacity:.25}}
+.el{position:absolute;top:34px;width:11px;height:11px;border-radius:50%;background:#cfe3f7;
+  box-shadow:0 0 6px rgba(var(--c),.5);animation:el 2.6s ease-in-out infinite}
+.el.sol{left:-7px}.el.sag{right:-7px;animation-delay:-1.3s}
+@keyframes el{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+.alev{position:absolute;left:21px;top:52px;width:16px;height:15px;border-radius:50% 50% 50% 50%/30% 30% 70% 70%;
+  background:radial-gradient(circle at 50% 30%,#fff,rgb(var(--c)) 45%,transparent 75%);animation:alev .18s infinite alternate}
+@keyframes alev{from{transform:scaleY(.8);opacity:.7}to{transform:scaleY(1.2);opacity:1}}
+.golge{width:40px;height:8px;margin:8px auto 0;border-radius:50%;background:rgba(var(--c),.2);filter:blur(3px);
+  animation:golge 2.6s ease-in-out infinite}
+@keyframes golge{50%{transform:scale(.7);opacity:.5}}
+.maskot-balon{position:absolute;bottom:100%;right:0;margin-bottom:8px;white-space:nowrap;
+  font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:.15em;color:rgb(var(--c));background:rgba(6,14,28,.88);
+  border:1px solid rgba(var(--c),.5);border-radius:8px;padding:3px 8px;animation:balon 14s infinite}
+@keyframes balon{0%,70%,100%{opacity:0}75%,95%{opacity:1}}
+/* dusunurken: bir kosede durur, gozu tarar, balon surekli acik */
+.maskot.dusunuyor .maskot-yol{animation:none;top:auto;right:20px;bottom:17vh}
+.maskot.dusunuyor .maskot-yon{animation:none}
+.maskot.dusunuyor .maskot-balon{animation:none;opacity:1}
+.maskot.dusunuyor .goz{animation:tara .7s ease-in-out infinite alternate}
+.maskot.dusunuyor .anten::after{animation-duration:.35s}
+.maskot.dusunuyor .govde{animation-duration:1.2s}
+@keyframes tara{from{left:3px}to{left:21px}}
+/* sag kenarda yeterli bos alan yoksa (dar ekran) maskot gizlenir, sohbeti kapatmaz */
+@media (max-width:1150px){.maskot{display:none}}
+@media (prefers-reduced-motion:reduce){.maskot *,.orb *{animation:none!important}}

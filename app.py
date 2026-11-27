@@ -1,0 +1,484 @@
+# -*- coding: utf-8 -*-
+# V.E.T.R.I. Sohbet - Yapay Zeka Sohbet Botu
+# V.E.T.R.I. sesli asistaninin "beyin" kismindan uretildi: ses (whisper, edge-tts,
+# uyandirma kelimesi) ve bilgisayar kontrol komutlari cikarildi; yerine Streamlit
+# ile web sohbet arayuzu, karakterler, sohbet listesi, iki katmanli hafiza, mikrofonla yazma
+# (Groq Whisper), belge yukleme, yeniden uretme/duzenleme, akilli baslik ve sohbet arama eklendi.
+# Model saglayici: Groq. Arayuz: eski V.E.T.R.I. HUD tasarimindan esinlenildi.
+#
+# Calistirma:  streamlit run app.py
+# Testler:     python -m unittest -v
+
+import os
+import json
+import time
+import html
+from pathlib import Path
+
+import groq
+import streamlit as st
+from dotenv import load_dotenv
+
+import hafiza
+import araclar
+
+# ================== AYARLAR ==================
+load_dotenv()  # .env dosyasindaki GROQ_API_KEY ve MODEL degerlerini okur
+API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+MODEL = os.getenv("MODEL", "openai/gpt-oss-120b").strip()
+MAX_TOKENS = 4096          # gpt-oss once "dusunur"; dusuk limit bos cevaba yol acar
+MAX_GECMIS = 40            # modele gonderilen en fazla mesaj (ucretsiz kota icin)
+MAX_SOHBET = 30            # listede tutulan en fazla sohbet
+SES_MODEL = os.getenv("SES_MODEL", "whisper-large-v3-turbo").strip()       # konusmayi yaziya cevirir
+BASLIK_MODEL = os.getenv("BASLIK_MODEL", "openai/gpt-oss-20b").strip()     # sohbet basligi icin kucuk/hizli model
+KLASOR = Path(__file__).parent
+HAFIZA_DOSYA = KLASOR / ".vetri_hafiza.json"      # kalici hafiza (gizli, arayuzde gorunmez)
+SOHBET_DOSYA = KLASOR / ".vetri_sohbetler.json"   # sohbet listesi
+DUSUNME_RENGI = "255,170,30"   # eski HUD'daki "DUSUNUYOR" turuncusu
+
+# ================== KARAKTERLER (system prompt) ==================
+# Hepsi V.E.T.R.I.'nin farkli modlari: ayni hafizayi ve ayni sohbeti paylasirlar, sadece uslup degisir.
+KARAKTERLER = {
+    "ORION": {
+        "renk": "0,210,255",
+        "karsilama": "Merhaba, ben ORION. Acele etmeden birlikte öğreniriz. Neyi merak ediyorsun?",
+        "prompt": (
+            "Sen V.E.T.R.I. sisteminin ORION modusun: sabırlı ve sıcak bir mentör. Türkçe konuşursun. "
+            "Kullanıcıyı asla yargılamazsın; konuları adım adım, basitten karmaşığa doğru anlatırsın. "
+            "Gerekirse küçük örnekler ve benzetmeler kullanırsın. Kullanıcı takıldığında onu cesaretlendirir, "
+            "anlayıp anlamadığını kontrol etmek için arada kısa sorular sorarsın. Emoji kullanmazsın."
+        ),
+    },
+    "NOVA": {
+        "renk": "0,255,150",
+        "karsilama": "Selam, ben NOVA. Bugün neyi çözüyoruz?",
+        "prompt": (
+            "Sen V.E.T.R.I. sisteminin NOVA modusun: esprili, enerjik bir asistan. Türkçe konuşursun. "
+            "Cevapların doğru ve işe yarar olur ama araya hafif espriler ve kelime oyunları katarsın. "
+            "Kimseyi kırmayan, samimi bir mizahın var. Cevapları kısa ve akıcı tutarsın. "
+            "Emojiyi nadiren kullanırsın; bir cevapta en fazla bir tane."
+        ),
+    },
+    "TITAN": {
+        "renk": "180,120,255",
+        "karsilama": "TITAN çevrimiçi. Derse başlıyoruz. Sorunu net şekilde yaz.",
+        "prompt": (
+            "Sen V.E.T.R.I. sisteminin TITAN modusun: disiplinli ve ciddi bir hoca. Türkçe konuşursun. "
+            "Lafı dolandırmazsın; cevaplarını net, düzenli ve madde madde verirsin. "
+            "Kullanıcının hatalarını açıkça düzeltirsin, gerektiğinde ödev ya da alıştırma verirsin. "
+            "Saygılısın ama gevşek değilsin; 'Hadi, devam.' gibi kısa yönlendirmeler yaparsın. Emoji kullanmazsın."
+        ),
+    },
+}
+
+# ================== SOHBET LISTESI (dosya) ==================
+def sohbetleri_yukle():
+    try:
+        with open(SOHBET_DOSYA, "r", encoding="utf-8") as f:
+            liste = json.load(f).get("sohbetler", [])
+        return [s for s in liste if s.get("id") and isinstance(s.get("mesajlar"), list)][:MAX_SOHBET]
+    except (FileNotFoundError, json.JSONDecodeError, OSError, AttributeError):
+        return []
+
+
+def sohbetleri_kaydet():
+    try:
+        with open(SOHBET_DOSYA, "w", encoding="utf-8") as f:
+            json.dump({"sohbetler": st.session_state.sohbetler[:MAX_SOHBET]}, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass  # kaydedilemezse de bu oturumda calismaya devam eder
+
+
+# ================== OTURUM DURUMU ==================
+VARSAYILAN = {
+    "sohbetler": None,       # [{"id","baslik","mesajlar","belge"?,"akilli_baslik"?}], en yeni basta
+    "aktif_id": None,        # None = henuz mesaj yazilmamis yeni sohbet
+    "taslak": [],            # yeni sohbetin mesajlari (ilk mesaja kadar listede degil)
+    "taslak_belge": None,    # yeni sohbete yuklenen belge
+    "karakter": list(KARAKTERLER)[0],
+    "tekrar": False,         # "Yeniden üret" basildi mi
+    "duzenle": False,        # son mesaj duzenleniyor mu
+    "bekleyen": None,        # duzenlenip gonderilen mesaj
+    "ses_n": 0,              # ses kaydedicisini sifirlamak icin anahtar sayaci
+    "dosya_n": 0,            # dosya yukleyiciyi sifirlamak icin anahtar sayaci
+    "uyari": None,           # bir sonraki calistirmada gosterilecek hata
+}
+for anahtar, deger in VARSAYILAN.items():
+    if anahtar not in st.session_state:
+        st.session_state[anahtar] = deger
+if st.session_state.sohbetler is None:
+    st.session_state.sohbetler = sohbetleri_yukle()
+if "notlar" not in st.session_state:
+    st.session_state.notlar = hafiza.yukle(HAFIZA_DOSYA)   # kalici hafiza, tum karakterlerde ortak
+
+
+def aktif_sohbet():
+    return next((s for s in st.session_state.sohbetler if s["id"] == st.session_state.aktif_id), None)
+
+
+def aktif_mesajlar():
+    s = aktif_sohbet()
+    return s["mesajlar"] if s else st.session_state.taslak
+
+
+def aktif_belge():
+    s = aktif_sohbet()
+    return s.get("belge") if s else st.session_state.taslak_belge
+
+
+def belge_ayarla(belge):
+    s = aktif_sohbet()
+    if s:
+        s["belge"] = belge
+        sohbetleri_kaydet()
+    else:
+        st.session_state.taslak_belge = belge
+
+
+def yeni_sohbet():
+    st.session_state.aktif_id = None   # kalici hafiza (notlar) KORUNUR
+    st.session_state.taslak = []
+    st.session_state.taslak_belge = None
+    st.session_state.duzenle = False
+
+
+def sohbet_sec(sid):
+    st.session_state.aktif_id = sid
+    st.session_state.duzenle = False
+
+
+def sohbet_sil(sid):
+    st.session_state.sohbetler = [s for s in st.session_state.sohbetler if s["id"] != sid]
+    if st.session_state.aktif_id == sid:
+        yeni_sohbet()
+    sohbetleri_kaydet()
+
+
+def son_kullanici_mesaji():
+    return next((m["content"] for m in reversed(aktif_mesajlar()) if m["role"] == "user"), "")
+
+
+def yeniden_uret():
+    m = aktif_mesajlar()
+    if m and m[-1]["role"] == "assistant":
+        m.pop()
+        st.session_state.tekrar = True
+
+
+def tekrar_dene():
+    st.session_state.tekrar = True
+
+
+def duzenle_ac():
+    st.session_state.duzenle = True
+    st.session_state.duzenle_metin = son_kullanici_mesaji()
+
+
+def duzenle_iptal():
+    st.session_state.duzenle = False
+
+
+def duzenle_gonder():
+    yeni = st.session_state.get("duzenle_metin", "").strip()
+    if not yeni:
+        return
+    m = aktif_mesajlar()
+    if m and m[-1]["role"] == "assistant":
+        m.pop()
+    if m and m[-1]["role"] == "user":
+        m.pop()
+    st.session_state.bekleyen = yeni
+    st.session_state.duzenle = False
+
+
+# ================== GORUNUM ==================
+st.set_page_config(page_title="V.E.T.R.I. Sohbet", page_icon="🤖", layout="centered")
+K = KARAKTERLER[st.session_state.karakter]
+st.markdown(f"<style>:root{{--acc:{K['renk']};--think:{DUSUNME_RENGI};}}\n"
+            f"{(KLASOR / 'stil.css').read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+
+
+def hud_html(durum_kodu):
+    """Ust kisimdaki donen halkali cekirdek + sag kenarda gezinen maskot.
+    durum_kodu: 'hazir', 'dusunuyor' veya 'dinliyor'."""
+    mesgul = durum_kodu in ("dusunuyor", "dinliyor")
+    renk, hiz = (DUSUNME_RENGI, 2.2) if mesgul else (K["renk"], 1)
+    etiket = {"dusunuyor": "DÜŞÜNÜYOR", "dinliyor": "DİNLİYOR"}.get(durum_kodu, "HAZIR")
+    balon = {"dusunuyor": "düşünüyor...", "dinliyor": "dinliyor..."}.get(
+        durum_kodu, f"{st.session_state.karakter} çevrimiçi")
+    return (
+        f'<div class="hud" style="--c:{renk};--h:{hiz}">'
+        '<div class="hud-baslik">V·E·T·R·I</div>'
+        '<div class="hud-alt">VIRTUAL EXPERT FOR TASK RESOLUTION AND INSIGHT</div>'
+        '<div class="orb"><div class="halo"></div><div class="r3"></div><div class="r1"></div>'
+        '<div class="r2"></div><div class="cekirdek"></div><div class="ic"></div></div>'
+        f'<div class="durum">{st.session_state.karakter} · {etiket}</div></div>'
+        f'<div class="maskot {"dusunuyor" if mesgul else ""}" style="--c:{renk}"><div class="maskot-yol">'
+        f'<div class="maskot-balon">{balon}</div>'
+        '<div class="maskot-yon"><div class="govde"><div class="anten"></div>'
+        '<div class="kafa"><div class="vizor"><div class="goz"></div></div></div>'
+        '<div class="el sol"></div><div class="el sag"></div><div class="alev"></div></div></div>'
+        '<div class="golge"></div></div></div>'
+    )
+
+
+def balon(rol, metin, isim=None):
+    """Mesaji, CSS'in kullanici/bot ayrimi yapabilmesi icin gizli bir isaretle basar."""
+    if rol == "user":
+        return f'<span class="etiket-user m-user">SEN</span>\n\n{html.escape(metin)}'
+    return f'<span class="etiket-bot m-bot">{isim or st.session_state.karakter}</span>\n\n{metin}'
+
+
+# ================== YAN PANEL ==================
+with st.sidebar:
+    st.markdown('<div class="yan-baslik">V.E.T.R.I.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="yan-etiket">KARAKTER</div>', unsafe_allow_html=True)
+    adlar = list(KARAKTERLER)
+    secim = st.radio("Karakter", adlar, index=adlar.index(st.session_state.karakter),
+                     label_visibility="collapsed")
+    if secim != st.session_state.karakter:
+        # Sohbet ve hafiza ortak; karakter degisince sadece uslup degisir
+        st.session_state.karakter = secim
+        st.rerun()
+
+    st.button("+ YENİ SOHBET", key="yeni_btn", on_click=yeni_sohbet)
+
+    st.markdown('<div class="yan-etiket">SESLİ MESAJ</div>', unsafe_allow_html=True)
+    ses = st.audio_input("Sesli mesaj", key=f"ses_{st.session_state.ses_n}", label_visibility="collapsed")
+
+    st.markdown('<div class="yan-etiket">BELGE</div>', unsafe_allow_html=True)
+    belge = aktif_belge()
+    if belge:
+        not_ = " · ilk kısmı okundu" if belge.get("kesildi") else ""
+        uzunluk = f'{len(belge["metin"]):,}'.replace(",", ".")
+        st.markdown(f'<div class="belge-kutu"><b>{html.escape(belge["ad"])}</b><br>'
+                    f'<span>{uzunluk} karakter{not_}</span></div>', unsafe_allow_html=True)
+        st.button("Belgeyi kaldır", key="belge_sil_btn", on_click=belge_ayarla, args=(None,))
+    else:
+        dosya = st.file_uploader("Belge yükle (PDF, TXT, MD)", type=araclar.BELGE_TURLERI,
+                                 key=f"dosya_{st.session_state.dosya_n}", label_visibility="collapsed")
+        if dosya is not None:
+            try:
+                metin, kesildi = araclar.belge_metni(dosya.name, dosya.getvalue())
+                belge_ayarla({"ad": dosya.name, "metin": metin, "kesildi": kesildi})
+            except ValueError as e:
+                st.session_state.uyari = str(e)
+            st.session_state.dosya_n += 1   # yukleyiciyi sifirla
+            st.rerun()
+
+    st.markdown('<div class="yan-etiket">SOHBETLER</div>', unsafe_allow_html=True)
+    sorgu = st.text_input("Ara", key="arama", placeholder="Sohbetlerde ara…", label_visibility="collapsed")
+    gorunen = [s for s in st.session_state.sohbetler if araclar.sohbet_eslesir(s, sorgu)]
+    if not st.session_state.sohbetler:
+        st.markdown('<div class="bos-liste">Henüz sohbet yok.</div>', unsafe_allow_html=True)
+    elif not gorunen:
+        st.markdown('<div class="bos-liste">Sonuç bulunamadı.</div>', unsafe_allow_html=True)
+    for s in gorunen:
+        sol, sag = st.columns([6, 1], gap="small")
+        sol.button(s["baslik"], key=f"ac_{s['id']}", on_click=sohbet_sec, args=(s["id"],),
+                   type="primary" if s["id"] == st.session_state.aktif_id else "secondary")
+        sag.button("✕", key=f"sil_{s['id']}", on_click=sohbet_sil, args=(s["id"],), help="Sohbeti sil")
+    st.caption(f"Model: {MODEL}")
+
+
+# ================== BEYIN (GROQ) ==================
+@st.cache_resource
+def istemci_al(anahtar):
+    return groq.Groq(api_key=anahtar)
+
+
+ANAHTAR_YOK = ("API anahtarı bulunamadı. Proje klasöründe `.env` dosyası oluşturup içine "
+               "`GROQ_API_KEY=...` satırını yazın, sonra uygulamayı yeniden başlatın.")
+
+
+def hata_mesaji(e, model):
+    """Groq hatalarini kullaniciya anlasilir Turkce mesaja cevirir."""
+    if isinstance(e, groq.AuthenticationError):
+        return "API anahtarı geçersiz. `.env` dosyasındaki anahtarı kontrol edin."
+    if isinstance(e, groq.PermissionDeniedError):
+        return f"Bu anahtarın `{model}` modeline erişim izni yok. `.env` içindeki model değerini değiştirmeyi deneyin."
+    if isinstance(e, groq.NotFoundError):
+        return f"`{model}` adlı model bulunamadı. `.env` içindeki model değerini kontrol edin."
+    if isinstance(e, groq.RateLimitError):
+        return "Çok fazla istek gönderildi ya da ücretsiz kota doldu. Biraz bekleyip tekrar deneyin."
+    if isinstance(e, groq.APIConnectionError):
+        return "Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin."
+    if isinstance(e, groq.APIStatusError):
+        return f"Sunucu hatası ({e.status_code}). Birazdan tekrar deneyin."
+    return f"Beklenmeyen bir hata oluştu: {e}"
+
+
+def dusunme_ayari(model):
+    return {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else None
+
+
+def cevap_akisi(mesajlar, sistem_promptu, alan, belge):
+    """Karakter talimati + kalici hafiza + (varsa) belge + sohbet gecmisini modele gonderir;
+    cevabi kelime kelime `alan`a yazar. Dondurur: (tam_cevap, None) ya da (None, hata_mesaji)."""
+    if not API_KEY:
+        return None, ANAHTAR_YOK
+    sistem = sistem_promptu + hafiza.sistem_ekle(st.session_state.notlar)
+    if belge:
+        sistem += (f'\n\nKULLANICININ YÜKLEDİĞİ BELGE ("{belge["ad"]}"):\n"""\n{belge["metin"]}\n"""\n'
+                   "Sorular bu belgeyle ilgiliyse cevabını belgeye dayandır; belgede olmayan bir şeyi "
+                   "belgede varmış gibi söyleme.")
+    paket = [{"role": "system", "content": sistem}]
+    paket += [{"role": m["role"], "content": m["content"]} for m in mesajlar[-MAX_GECMIS:]]
+    try:
+        akis = istemci_al(API_KEY).chat.completions.create(
+            model=MODEL, max_tokens=MAX_TOKENS, messages=paket, extra_body=dusunme_ayari(MODEL), stream=True,
+        )
+        tam = ""
+        for parca in akis:
+            if not parca.choices:
+                continue
+            ek_metin = parca.choices[0].delta.content or ""
+            if ek_metin:
+                tam += ek_metin
+                gorunen = hafiza.gorunen_metin(tam)   # [[HATIRLA...]] etiketi ekranda hic gorunmez
+                if gorunen:
+                    alan.markdown(balon("assistant", gorunen + " ▌"), unsafe_allow_html=True)
+        if not tam.strip():
+            return None, "Model boş cevap döndürdü. Mesajı tekrar gönderin."
+        return tam, None
+    except Exception as e:  # uygulama cokmesin
+        return None, hata_mesaji(e, MODEL)
+
+
+def sesi_yaziya_cevir(veri):
+    """Kaydedilen sesi Groq Whisper ile Turkce metne cevirir. Dondurur: (metin, None) ya da (None, hata)."""
+    if not API_KEY:
+        return None, ANAHTAR_YOK
+    try:
+        sonuc = istemci_al(API_KEY).audio.transcriptions.create(
+            file=("ses.wav", veri), model=SES_MODEL, language="tr")
+        metin = (getattr(sonuc, "text", "") or "").strip()
+        if not metin:
+            return None, "Ses anlaşılamadı. Biraz daha yüksek sesle tekrar deneyin."
+        return metin, None
+    except Exception as e:
+        return None, hata_mesaji(e, SES_MODEL)
+
+
+def baslik_uret(ilk_mesaj, cevap):
+    """Sohbete modelden 2-5 kelimelik kisa bir baslik ister. Basarisiz olursa None (eski baslik kalir)."""
+    try:
+        yanit = istemci_al(API_KEY).chat.completions.create(
+            model=BASLIK_MODEL, max_tokens=512, extra_body=dusunme_ayari(BASLIK_MODEL),
+            messages=[
+                {"role": "system", "content": "Verilen sohbete 2-5 kelimelik kısa bir Türkçe başlık yaz. "
+                                              "Sadece başlığı yaz; tırnak, nokta, emoji kullanma."},
+                {"role": "user", "content": f"Kullanıcı: {ilk_mesaj[:500]}\nAsistan: {cevap[:500]}"},
+            ],
+        )
+        return araclar.baslik_temizle(yanit.choices[0].message.content)
+    except Exception:
+        return None
+
+
+# ================== SOHBET ALANI ==================
+hud = st.empty()
+hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
+
+if st.session_state.uyari:
+    st.error(st.session_state.uyari)
+    st.session_state.uyari = None
+
+if aktif_belge():
+    st.markdown(f'<div class="belge-cip">Belge: {html.escape(aktif_belge()["ad"])}</div>', unsafe_allow_html=True)
+
+mesajlar = aktif_mesajlar()
+if not mesajlar:
+    with st.chat_message("assistant"):
+        st.markdown(balon("assistant", K["karsilama"]), unsafe_allow_html=True)
+
+for m in mesajlar:
+    with st.chat_message(m["role"]):
+        st.markdown(balon(m["role"], m["content"], m.get("mod")), unsafe_allow_html=True)
+
+# ---- Gelen istek: yazili mesaj, duzenlenmis mesaj ya da sesli mesaj ----
+istek = st.chat_input("Mesajınızı yazın…")
+if not istek and st.session_state.bekleyen:
+    istek, st.session_state.bekleyen = st.session_state.bekleyen, None
+if not istek and ses is not None:
+    st.session_state.ses_n += 1   # kaydediciyi sifirla, ayni ses tekrar islenmesin
+    hud.markdown(hud_html("dinliyor"), unsafe_allow_html=True)
+    istek, ses_hatasi = sesi_yaziya_cevir(ses.getvalue())
+    hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
+    if ses_hatasi:
+        st.session_state.uyari = ses_hatasi
+        st.rerun()
+
+tekrar, st.session_state.tekrar = st.session_state.tekrar, False
+
+# ---- Son cevabin altinda: Yeniden üret / Düzenle ----
+if not istek and not tekrar and mesajlar and mesajlar[-1]["role"] == "assistant":
+    if st.session_state.duzenle:
+        st.text_area("Son mesajını düzenle", key="duzenle_metin", height=90)
+        a, b, _ = st.columns([1, 1, 4])
+        a.button("Gönder", key="duzenle_gonder_btn", on_click=duzenle_gonder, type="primary")
+        b.button("İptal", key="duzenle_iptal_btn", on_click=duzenle_iptal)
+    else:
+        a, b, _ = st.columns([1.3, 1, 4])
+        a.button("↻ Yeniden üret", key="yeniden_btn", on_click=yeniden_uret)
+        b.button("✎ Düzenle", key="duzenle_btn", on_click=duzenle_ac)
+elif not istek and not tekrar and mesajlar and mesajlar[-1]["role"] == "user":
+    # onceki cevap hata verdiyse (orn. yeniden uretirken kota doldu) cevapsiz kalan mesaj icin
+    st.button("↻ Tekrar dene", key="tekrar_btn", on_click=tekrar_dene)
+
+
+def yanit_uret(yeni_mesaj, yeni_sohbet_mi):
+    """Asistan cevabini akarak uretir, hafizayi ve sohbet listesini gunceller."""
+    with st.chat_message("assistant"):
+        alan = st.empty()
+        alan.markdown(balon("assistant", '<span class="yaziyor">yazıyor<span>.</span><span>.</span>'
+                                         '<span>.</span></span>'), unsafe_allow_html=True)
+        hud.markdown(hud_html("dusunuyor"), unsafe_allow_html=True)
+        cevap, hata = cevap_akisi(mesajlar, K["prompt"], alan, aktif_belge())
+        hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
+        if hata:
+            alan.error(hata)
+            if yeni_mesaj:
+                mesajlar.pop()   # basarisiz mesaj gecmiste kalmasin; tekrar gonderilebilir
+            if yeni_sohbet_mi and not mesajlar:
+                sohbet_sil(st.session_state.aktif_id)
+            return
+        cevap, eklenen, silinen = hafiza.etiketleri_isle(cevap, st.session_state.notlar)
+        if eklenen or silinen:
+            hafiza.kaydet(HAFIZA_DOSYA, st.session_state.notlar)   # sessizce; arayuzde gosterilmez
+        cevap = cevap or "Tamam."
+        alan.markdown(balon("assistant", cevap), unsafe_allow_html=True)
+        mesajlar.append({"role": "assistant", "content": cevap, "mod": st.session_state.karakter})
+
+    s = aktif_sohbet()
+    if s and not s.get("akilli_baslik"):
+        # ilk cevaptan sonra modelden kisa bir baslik iste (bir kez denenir)
+        s["akilli_baslik"] = True
+        yeni_baslik = baslik_uret(son_kullanici_mesaji(), cevap)
+        if yeni_baslik:
+            s["baslik"] = yeni_baslik
+    if s:
+        st.session_state.sohbetler.remove(s)   # son kullanilan sohbet listenin basina gecer
+        st.session_state.sohbetler.insert(0, s)
+    sohbetleri_kaydet()
+    st.rerun()   # yan paneldeki liste ve butonlar guncellensin
+
+
+if istek:
+    yeni_sohbet_mi = st.session_state.aktif_id is None
+    if yeni_sohbet_mi:
+        # ilk mesajla birlikte sohbet listeye eklenir; gecici basligi ilk mesajdan gelir
+        yeni = {"id": str(time.time_ns()), "baslik": araclar.kisa_baslik(istek),
+                "mesajlar": st.session_state.taslak}
+        if st.session_state.taslak_belge:
+            yeni["belge"] = st.session_state.taslak_belge
+        st.session_state.sohbetler.insert(0, yeni)
+        st.session_state.aktif_id = yeni["id"]
+        st.session_state.taslak, st.session_state.taslak_belge = [], None
+        mesajlar = aktif_mesajlar()
+    mesajlar.append({"role": "user", "content": istek})
+    with st.chat_message("user"):
+        st.markdown(balon("user", istek), unsafe_allow_html=True)
+    yanit_uret(yeni_mesaj=True, yeni_sohbet_mi=yeni_sohbet_mi)
+elif tekrar and mesajlar:
+    yanit_uret(yeni_mesaj=False, yeni_sohbet_mi=False)
