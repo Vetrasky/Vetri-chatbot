@@ -86,7 +86,7 @@ Bu projede:
 - **Model seçimi:** Groq'ta Llama 3.3 gibi bazı modeller ücretsiz anahtarla kullanılamıyor/kaldırılmış; model adını koda gömmek yerine `.env` içindeki `MODEL` satırından okuyorum, böylece model değişirse sadece bir satırı düzenlemek yetiyor.
 
 ## Test
-- [ ] "Merhaba, adım Ali." → "Adım neydi?" → bot "Ali" diye cevap veriyor
+- [ ] "Merhaba, adım Arda." → "Adım neydi?" → bot "Arda" diye cevap veriyor
 - [ ] "Yeni sohbet"e basınca bot hâlâ adımı biliyor
 - [ ] Mod değiştirince (ORION → NOVA → TITAN) bot hâlâ adımı biliyor
 - [ ] "Merhaba", "teşekkürler", soru sormak gibi şeyler hafızaya eklenmiyor
