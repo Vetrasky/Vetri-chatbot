@@ -34,8 +34,8 @@ ses kısımları çıkarılıp web sohbet arayüzüne dönüştürüldü.
 
 ```bash
 # 1) Projeyi indir
-git clone <repo-linki>
-cd <repo-klasoru>
+git clone https://github.com/Vetrasky/Vetri-chatbot.git
+cd Vetri-chatbot
 
 # 2) Sanal ortam oluştur ve aktif et
 python -m venv .venv
