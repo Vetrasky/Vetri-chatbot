@@ -86,19 +86,19 @@ Bu projede:
 - **Model seçimi:** Groq'ta Llama 3.3 gibi bazı modeller ücretsiz anahtarla kullanılamıyor/kaldırılmış; model adını koda gömmek yerine `.env` içindeki `MODEL` satırından okuyorum, böylece model değişirse sadece bir satırı düzenlemek yetiyor.
 
 ## Test
-- [ ] "Merhaba, adım Arda." → "Adım neydi?" → bot "Arda" diye cevap veriyor
-- [ ] "Yeni sohbet"e basınca bot hâlâ adımı biliyor
-- [ ] Mod değiştirince (ORION → NOVA → TITAN) bot hâlâ adımı biliyor
-- [ ] "Merhaba", "teşekkürler", soru sormak gibi şeyler hafızaya eklenmiyor
-- [ ] Yan paneli kapatıp tekrar açabiliyorum
-- [ ] Cevap kelime kelime geliyor, `[[HATIRLA` etiketi ekranda hiç görünmüyor
-- [ ] Eski bir sohbete tıklayınca geri açılıyor, ✕ ile silinebiliyor
-- [ ] Maskot sağ kenarda geziyor, mesajların üstüne gelmiyor, düşünürken turuncuya dönüyor
-- [ ] Mikrofonla konuşunca metin olarak gönderiliyor
+- [x] "Merhaba, adım Arda." → "Adım neydi?" → bot "Arda" diye cevap veriyor
+- [x] "Yeni sohbet"e basınca bot hâlâ adımı biliyor
+- [x] Mod değiştirince (ORION → NOVA → TITAN) bot hâlâ adımı biliyor
+- [x] "Merhaba", "teşekkürler", soru sormak gibi şeyler hafızaya eklenmiyor
+- [x] Yan paneli kapatıp tekrar açabiliyorum
+- [x] Cevap kelime kelime geliyor, `[[HATIRLA` etiketi ekranda hiç görünmüyor
+- [x] Eski bir sohbete tıklayınca geri açılıyor, ✕ ile silinebiliyor
+- [x] Maskot sağ kenarda geziyor, mesajların üstüne gelmiyor, düşünürken turuncuya dönüyor
+- [x] Mikrofonla konuşunca metin olarak gönderiliyor
 - [ ] PDF yükleyip "bu belgeyi özetle" deyince belgeye göre cevap veriyor
-- [ ] "Yeniden üret" farklı bir cevap veriyor, "Düzenle" ile mesajı değiştirebiliyorum
-- [ ] İlk cevaptan sonra sohbetin başlığı kısa ve anlamlı bir başlığa dönüşüyor
-- [ ] Arama kutusu sohbetleri süzüyor
+- [x] "Yeniden üret" farklı bir cevap veriyor, "Düzenle" ile mesajı değiştirebiliyorum
+- [x] İlk cevaptan sonra sohbetin başlığı kısa ve anlamlı bir başlığa dönüşüyor
+- [x] Arama kutusu sohbetleri süzüyor
 - [x] `python -m unittest -v` → 23 test geçiyor
 - [ ] Uygulamayı kapatıp açınca kalıcı hafıza duruyor
 - [ ] `.env` silinince uygulama çökmüyor, anahtar uyarısı gösteriyor
