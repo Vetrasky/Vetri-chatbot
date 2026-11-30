@@ -1,7 +1,5 @@
 # Proje Notları
 
-> Bu notları kendi deneyimine göre düzenle / genişlet — hoca senin ne yaşadığını görmek istiyor.
-
 ## Başlangıç noktası
 Elimde daha önce yazdığım **V.E.T.R.I.** adlı sesli bir asistan vardı (faster-whisper ile dinleme,
 edge-tts ile konuşma, "Vetri" uyandırma kelimesi, Claude API ile bilgisayarı kontrol eden komutlar).
