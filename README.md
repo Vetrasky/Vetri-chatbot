@@ -62,7 +62,7 @@ Anahtarı https://console.groq.com/keys adresinden ücretsiz alabilirsiniz. Ayn�
 
 ## Çalıştırma
 ```bash
-streamlit run app.py
+python -m streamlit run app.py
 ```
 Tarayıcıda otomatik olarak `http://localhost:8501` açılır.
 
