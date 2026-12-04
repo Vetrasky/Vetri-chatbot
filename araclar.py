@@ -2,11 +2,23 @@
 # Yardimci fonksiyonlar: belge okuma, sohbet basligi temizleme, sohbet arama.
 # Streamlit'ten bagimsizdir; test_araclar.py ile test edilir.
 
+import base64
 import io
 import re
 
 MAX_BELGE = 8000      # modele gonderilecek belge metni siniri (ucretsiz Groq kotasi icin)
 BELGE_TURLERI = ["pdf", "txt", "md"]
+
+
+def veri_url_coz(url):
+    """Tarayicidan gelen "data:<tur>;base64,<veri>" metnini (tur, baytlar) olarak cozer. Gecersizse ValueError."""
+    if not isinstance(url, str) or not url.startswith("data:") or "," not in url:
+        raise ValueError("Dosya okunamadı.")
+    bas, veri = url.split(",", 1)
+    try:
+        return bas[5:].split(";")[0].lower(), base64.b64decode(veri)
+    except Exception:
+        raise ValueError("Dosya okunamadı.")
 
 
 def belge_metni(ad, veri):

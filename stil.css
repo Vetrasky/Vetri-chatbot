@@ -39,8 +39,8 @@ code,pre{font-family:Consolas,monospace!important}
 
 /* ---- Mesaj balonlari (avatarlar gizli; ayrim renk ve hizayla) ---- */
 [data-testid^="stChatMessageAvatar"],[data-testid="stChatMessage"] > img{display:none!important}
-[data-testid="stChatMessage"]{background:rgba(12,24,46,.55);border:1px solid rgba(var(--acc),.22);border-radius:16px;
-  padding:12px 16px;margin-bottom:10px;backdrop-filter:blur(6px);width:fit-content;max-width:88%}
+[data-testid="stChatMessage"]{overflow:hidden;background:rgba(12,24,46,.55);border:1px solid rgba(var(--acc),.22);border-radius:16px;
+  padding:12px 16px 16px;margin-bottom:10px;backdrop-filter:blur(6px);width:fit-content;max-width:88%}
 [data-testid="stChatMessage"]:has(.m-bot){box-shadow:0 0 18px rgba(var(--acc),.12);border-left:3px solid rgba(var(--acc),.85)}
 [data-testid="stChatMessage"]:has(.m-user){margin-left:auto;text-align:right;
   background:rgba(var(--acc),.13);border-color:rgba(var(--acc),.45);border-right:3px solid rgb(var(--acc))}
@@ -86,6 +86,17 @@ code,pre{font-family:Consolas,monospace!important}
 .st-key-belge_sil_btn button{background:transparent;border:1px solid rgba(255,255,255,.12);color:#8aa0bb;border-radius:8px;
   padding:2px 10px;min-height:0;font-size:14px}
 .st-key-belge_sil_btn button:hover{color:#ff7a7a;border-color:#ff7a7a}
+/* ekran / fotograf */
+.st-key-gorsel_sil_btn button{width:100%;background:transparent;border:1px solid rgba(255,255,255,.12);color:#8aa0bb;
+  border-radius:8px;min-height:0;padding:4px 10px;font-size:14px}
+.st-key-gorsel_sil_btn button:hover{color:#ff7a7a;border-color:#ff7a7a}
+/* gorunmez bilesen (sohbet kutusundaki + / mikrofon dugmelerini ust sayfaya koyar): yan panelde yer kaplamasin.
+   Sabit (key'li) kutuya uygulandigi icin yeniden calisirken yerlesim ziplamaz. */
+.st-key-arac_kutu{position:absolute!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;
+  overflow:hidden;opacity:0;pointer-events:none}
+/* Streamlit yeniden calisirken eski ogeleri soluklastiriyor; karakter degisince yan panel "bozuk" gorunmesin */
+[data-testid="stSidebar"] [data-stale="true"],[data-testid="stSidebar"] .stale-element{opacity:1!important;transition:none!important}
+[data-testid="stChatMessage"] img:not(.va-onizleme){border-radius:8px;border:1px solid rgba(var(--acc),.3)}
 .belge-cip{display:inline-block;margin:0 0 10px;padding:3px 12px;border-radius:20px;font-size:13px;letter-spacing:.05em;
   border:1px solid rgba(var(--acc),.45);color:rgb(var(--acc));background:rgba(var(--acc),.07)}
 [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"],[data-testid="stSidebar"] [data-testid="stAudioInput"]{
@@ -103,7 +114,7 @@ code,pre{font-family:Consolas,monospace!important}
 
 /* ---- MASKOT: kucuk V.E.T.R.I. dronu (sadece CSS) ----
    Sohbet sutununun ustune gelmesin diye sadece ekranin sag kenarindaki bos seritte gezinir. */
-.maskot{position:fixed;inset:0;pointer-events:none;z-index:40}
+.maskot{position:fixed;inset:0;pointer-events:none;z-index:900}
 .maskot-yol{position:absolute;right:24px;top:70vh;animation:gezin 40s ease-in-out infinite}
 @keyframes gezin{0%{right:24px;top:70vh}25%{right:48px;top:32vh}50%{right:12px;top:15vh}
   75%{right:44px;top:50vh}100%{right:24px;top:70vh}}
@@ -145,6 +156,69 @@ code,pre{font-family:Consolas,monospace!important}
 .maskot.dusunuyor .anten::after{animation-duration:.35s}
 .maskot.dusunuyor .govde{animation-duration:1.2s}
 @keyframes tara{from{left:3px}to{left:21px}}
+/* ---- maskot duygulari (bilesen .maskot'a m-* sinifi ekler) ---- */
+.mk-efekt,.mk-oyuncak{position:absolute;pointer-events:none;line-height:1}
+.mk-efekt{right:-6px;top:-4px;font:700 13px monospace;color:#9fb3cc;white-space:nowrap}
+.mk-oyuncak{left:50%;bottom:50px;margin-left:-11px;font-size:22px;opacity:0}
+.maskot.mk-js{z-index:999995}
+body.vetri-mk .maskot:not(.mk-js){display:none}
+.mk-js .maskot-yon{transform-origin:50% 75%}
+.maskot.m-konus .maskot-balon{animation:none;opacity:1}
+.maskot.m-sol .maskot-balon{right:auto;left:0}
+.m-ucus .alev{transform:scaleY(1.8)!important}
+.mk-cek{animation:mk-cek .5s ease-in-out}
+@keyframes mk-cek{0%,100%{transform:translateX(0)}50%{transform:translateX(-12px)}}
+.mk-dokun{animation:mk-dokun .9s ease-out}
+@keyframes mk-dokun{0%,100%{box-shadow:0 0 0 0 rgba(0,210,255,0)}40%{box-shadow:0 0 0 3px rgba(0,210,255,.85),0 0 24px rgba(0,210,255,.7)}}
+.m-uyku .maskot-yol,.m-uyku .maskot-yon,.m-oyun .maskot-yol,.m-oyun .maskot-yon,.m-mutlu .maskot-yol,.m-mutlu .maskot-yon,
+.m-uzgun .maskot-yol,.m-uzgun .maskot-yon,.m-sasirdi .maskot-yol,.m-sasirdi .maskot-yon{animation-play-state:paused}
+.m-mutlu .govde{animation:m-ziplama .55s ease-in-out infinite}
+@keyframes m-ziplama{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-16px) rotate(3deg)}}
+.m-mutlu .goz{height:7px;top:9px;border-radius:10px 10px 0 0;background:rgb(0,255,150);box-shadow:0 0 10px rgb(0,255,150);animation:none}
+.m-mutlu .anten::after{background:rgb(0,255,150);animation-duration:.3s}
+.m-mutlu .el.sol{animation:m-selam .35s ease-in-out infinite alternate}.m-mutlu .el.sag{animation:m-selam .35s ease-in-out infinite alternate-reverse}
+@keyframes m-selam{from{transform:translateY(0) rotate(0)}to{transform:translateY(-16px) rotate(25deg)}}
+.m-mutlu .mk-efekt{color:#ffd96b;animation:m-kivilcim .9s ease-out infinite}
+@keyframes m-kivilcim{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:translateY(-14px) scale(1.2)}}
+.m-uzgun .govde{animation:m-uzgun 2.4s ease-in-out infinite}
+@keyframes m-uzgun{0%,100%{transform:translateY(2px) rotate(-6deg)}50%{transform:translateY(5px) rotate(-3deg)}}
+.m-uzgun .goz{height:5px;top:11px;background:#ff7a7a;box-shadow:0 0 9px #ff7a7a;animation:none;transform:rotate(-7deg)}
+.m-uzgun .anten::after{background:#ff7a7a;animation:none;opacity:.4}
+.m-uzgun .el{animation:none;transform:translateY(8px)}
+.m-uzgun .mk-efekt{right:-10px;top:12px;animation:m-damla 1.4s ease-in infinite}
+@keyframes m-damla{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
+.m-uyku .govde{animation:suzul 5s ease-in-out infinite}
+.m-uyku .goz{height:2px;top:9px;animation:none;opacity:.7}
+.m-uyku .anten::after{animation-duration:4s;opacity:.5}
+.m-uyku .alev{opacity:.25}
+.m-uyku .mk-efekt{animation:m-zzz 2.4s ease-in-out infinite}
+@keyframes m-zzz{0%{opacity:0;transform:translate(0,6px) scale(.7)}40%{opacity:1}100%{opacity:0;transform:translate(10px,-18px) scale(1.2)}}
+.m-sasirdi .govde{animation:m-sasir .5s ease-out 1}
+@keyframes m-sasir{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-18px) scale(1.12)}70%{transform:translateY(2px) scale(.96)}100%{transform:translateY(0) scale(1)}}
+.m-sasirdi .goz{height:15px;width:15px;top:2px;left:16px!important;animation:none;border-radius:50%}
+.m-oyun .govde{animation:suzul 1.1s ease-in-out infinite}
+.m-oyun .goz{animation:bak .9s ease-in-out infinite}
+.m-oyun .el.sol{animation:m-selam .45s ease-in-out infinite alternate}.m-oyun .el.sag{animation:m-selam .45s ease-in-out infinite alternate-reverse}
+.m-oyun .mk-oyuncak{opacity:1}
+.m-oyun[data-oy="top"] .mk-oyuncak{animation:mo-top .9s ease-in-out infinite alternate}
+@keyframes mo-top{0%{transform:translate(-38px,8px)}25%{transform:translate(-19px,-34px)}50%{transform:translate(0,8px)}75%{transform:translate(19px,-34px)}100%{transform:translate(38px,8px)}}
+.m-oyun[data-oy="kelebek"] .mk-oyuncak{animation:mo-kel 2.4s linear infinite}
+@keyframes mo-kel{0%{transform:translate(-44px,-6px) rotate(-12deg)}25%{transform:translate(0,-44px) rotate(12deg)}50%{transform:translate(44px,-6px) rotate(-12deg)}75%{transform:translate(0,-26px) rotate(12deg)}100%{transform:translate(-44px,-6px) rotate(-12deg)}}
+.m-oyun[data-oy="ucak"] .mk-oyuncak{animation:mo-uc 2s ease-in-out infinite}
+@keyframes mo-uc{0%{transform:translate(-90px,0);opacity:0}15%{opacity:1}50%{transform:translate(0,-46px) rotate(-12deg)}85%{opacity:1}100%{transform:translate(90px,-6px) rotate(8deg);opacity:0}}
+.m-oyun[data-oy="yildiz"] .mk-oyuncak{animation:mo-at 1.1s ease-out infinite}
+@keyframes mo-at{0%,100%{transform:translate(0,12px) rotate(0)}45%{transform:translate(0,-52px) rotate(360deg)}}
+.m-oyun[data-oy="konus"] .el{animation:none}
 /* sag kenarda yeterli bos alan yoksa (dar ekran) maskot gizlenir, sohbeti kapatmaz */
 @media (max-width:1150px){.maskot{display:none}}
 @media (prefers-reduced-motion:reduce){.maskot *,.orb *{animation:none!important}}
+
+/* sohbetteki gorseller ve yapistirilan metin kartlari */
+.gorsel-sira{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:8px 0 6px;padding-bottom:4px;max-width:100%;line-height:0}
+.gorsel-sira img.va-onizleme{display:block!important;flex:none!important;max-width:100%!important;box-sizing:border-box;object-fit:contain;border-radius:10px;
+  border:1px solid rgba(var(--acc),.35);cursor:zoom-in;background:#0a1426;transition:box-shadow .2s}
+.gorsel-sira img.va-onizleme:hover{box-shadow:0 0 14px rgba(var(--acc),.35)}
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"]{display:flow-root}
+.ek-metin{margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(var(--acc),.3);background:rgba(var(--acc),.06);
+  font-size:13px;line-height:1.4;color:#9fb3cc;white-space:pre-wrap;word-break:break-word}
+.ek-metin b{color:rgb(var(--acc));font-weight:600}
