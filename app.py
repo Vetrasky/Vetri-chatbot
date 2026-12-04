@@ -33,6 +33,8 @@ MODEL = os.getenv("MODEL", "openai/gpt-oss-120b").strip()
 MAX_TOKENS = 4096          # gpt-oss once "dusunur"; dusuk limit bos cevaba yol acar
 MAX_GECMIS = 40            # modele gonderilen en fazla mesaj (ucretsiz kota icin)
 MAX_SOHBET = 30            # listede tutulan en fazla sohbet
+SESLI_EK = ("\n\nŞu an kullanıcıyla SESLİ konuşuyorsun: cevabın yüksek sesle okunacak. Kısa ve doğal konuşma dilinde yaz "
+            "(en fazla 3-4 cümle; kullanıcı daha fazlasını istemedikçe). Markdown, liste, tablo, kod bloğu, bağlantı ve emoji kullanma.")
 SES_MODEL = os.getenv("SES_MODEL", "whisper-large-v3-turbo").strip()       # konusmayi yaziya cevirir
 BASLIK_MODEL = os.getenv("BASLIK_MODEL", "openai/gpt-oss-20b").strip()     # sohbet basligi icin kucuk/hizli model
 GORSEL_MODEL = os.getenv("GORSEL_MODEL", "qwen/qwen3.8-27b").strip()       # fotograf / ekran goruntusu anlayan model
@@ -219,7 +221,8 @@ def arac_isle(v):
                     belge_ayarla({"ad": ad, "metin": metin, "kesildi": kesildi})
         elif tur == "ses":
             tur_adi, veri = araclar.veri_url_coz(v.get("veri"))
-            st.session_state.ses_istek = {"bayt": veri, "ad": "ses." + SES_UZANTILARI.get(tur_adi, "webm")}
+            st.session_state.ses_istek = {"bayt": veri, "ad": "ses." + SES_UZANTILARI.get(tur_adi, "webm"),
+                                          "sesli": bool(v.get("sesli"))}   # sesli mod: cevap kisa ve konusma dilinde olsun
         elif tur == "yapistir":
             metin = str(v.get("metin", "")).strip()
             if not metin:
@@ -513,8 +516,10 @@ for m in mesajlar:
 istek = st.chat_input("Mesajınızı yazın…")
 if not istek and st.session_state.bekleyen:
     istek, st.session_state.bekleyen = st.session_state.bekleyen, None
+sesli_istek = False
 if not istek and st.session_state.ses_istek:
     kayit, st.session_state.ses_istek = st.session_state.ses_istek, None
+    sesli_istek = bool(kayit.get("sesli"))
     hud.markdown(hud_html("dinliyor"), unsafe_allow_html=True)
     istek, ses_hatasi = sesi_yaziya_cevir(kayit["bayt"], kayit["ad"])
     hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
@@ -547,7 +552,7 @@ def yanit_uret(yeni_mesaj, yeni_sohbet_mi):
         alan.markdown(balon("assistant", '<span class="yaziyor">yazıyor<span>.</span><span>.</span>'
                                          '<span>.</span></span>'), unsafe_allow_html=True)
         hud.markdown(hud_html("dusunuyor"), unsafe_allow_html=True)
-        cevap, hata = cevap_akisi(mesajlar, K["prompt"], alan, aktif_belge())
+        cevap, hata = cevap_akisi(mesajlar, K["prompt"] + (SESLI_EK if sesli_istek else ""), alan, aktif_belge())
         hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
         if hata:
             alan.error(hata)
