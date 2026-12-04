@@ -4,7 +4,7 @@ Python, Groq API ve Streamlit ile yazılmış, tarayıcıda açılan ChatGPT ben
 Daha önce yazdığım sesli asistan **V.E.T.R.I.** (Virtual Expert for Task Resolution and Insight) temel alındı;
 ses kısımları çıkarılıp web sohbet arayüzüne dönüştürüldü.
 
-![Ekran görüntüsü](screenshot.png)
+![Ekran görüntüsü](screenshot1.png)
 
 ## Özellikler
 - **HUD arayüz:** eski V.E.T.R.I. tasarımından gelen koyu tema, dönen halkalı parlayan çekirdek; cevap beklenirken turuncuya döner ("DÜŞÜNÜYOR").
