@@ -162,4 +162,6 @@ Bu projede:
   ekran yansıtma penceresindeki maskotta. Tarayıcı kullanıcı etkileşimi görene kadar sessiz kalabilir.
 - Maskot gardırobu: maskota tıklayınca açılır (şapka, gözlük, boyun, sırt, renk); seçim tarayıcıda saklanır. Aksesuarlar emoji değil, maskota göre çizilmiş vektörler. Ekran yansıtma penceresinde gardırop yok, yalnızca soru-cevap; tüm ekran paylaşılırken maskot kendini ekranda görüp yansımasıyla sohbet eder.
 - Robot sesi: sohbet kutusunun solundaki hoparlör düğmesi (ve maskot penceresinde "sesi kapat") sesleri kapatır; seçim saklanır.
+- Ayarlar paneli (dişli düğmesi): vurgu rengi, sesli mod hızı, mikrofon hassasiyeti, robot sesi, maskot, sade animasyon; tarayıcıda saklanır.
 - Sohbetteki görseller piksel boyutuyla kutuya sığdırılır.
+- Sesli mod: sohbet kutusunun solundaki mor dalga düğmesi tam ekran sesli sohbeti açar (dinle → Whisper → cevap → sesli oku). Konuşurken araya girilebilir, Esc kapatır. Cevaplar kısa ve konuşma dilinde istenir; ses tarayıcının Türkçe sesiyle okunur.
