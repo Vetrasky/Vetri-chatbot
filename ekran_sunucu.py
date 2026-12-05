@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import gorsel
 import hafiza
+import tts
 
 DURUM = {   # uygulama her calistiginda gunceller
     "api_key": "", "model": "", "prompt": "", "karakter": "", "notlar": [], "hafiza_dosya": None,
@@ -70,8 +71,9 @@ def bekleyenleri_al():
 
 
 class Sunucu:
-    def __init__(self, isleyici):
+    def __init__(self, isleyici, ses_isleyici=None):
         self.isleyici = isleyici
+        self.ses_isleyici = ses_isleyici   # (metin, karakter, hiz) -> mp3 bayt
         self.token = secrets.token_urlsafe(16)
         self.port = None
         self.httpd = None
@@ -83,7 +85,7 @@ class Sunucu:
             def log_message(self, *args):
                 pass   # konsolu kirletmesin
 
-            def _basliklar(self, kod, uzunluk=0):
+            def _basliklar(self, kod, uzunluk=0, tur="application/json; charset=utf-8"):
                 kaynak = self.headers.get("Origin", "")
                 self.send_response(kod)
                 if IZINLI_KAYNAK.match(kaynak):
@@ -92,7 +94,7 @@ class Sunucu:
                 self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Vetri-Token")
                 self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
                 self.send_header("Access-Control-Allow-Private-Network", "true")
-                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Type", tur)
                 self.send_header("Content-Length", str(uzunluk))
                 self.end_headers()
 
@@ -100,6 +102,14 @@ class Sunucu:
                 govde = json.dumps(veri, ensure_ascii=False).encode("utf-8")
                 self._basliklar(kod, len(govde))
                 self.wfile.write(govde)
+
+            def _ses(self, istek):
+                try:
+                    mp3 = ana.ses_isleyici(str(istek.get("metin", "")), str(istek.get("karakter", "")), istek.get("hiz", 1.0))
+                except ValueError as e:   # paket/internet yok: istemci tarayici sesine duser
+                    return self._yanit(503, {"hata": str(e)})
+                self._basliklar(200, len(mp3), "audio/mpeg")
+                self.wfile.write(mp3)
 
             def do_OPTIONS(self):
                 self._basliklar(204)
@@ -110,13 +120,15 @@ class Sunucu:
                     return self._yanit(403, {"hata": "İzin verilmeyen kaynak."})
                 if not hmac.compare_digest(self.headers.get("X-Vetri-Token", ""), ana.token):
                     return self._yanit(403, {"hata": "Yetkisiz istek. Sayfayı yenileyip tekrar deneyin."})
-                if self.path != "/sor":
+                if self.path not in ("/sor", "/ses") or (self.path == "/ses" and not ana.ses_isleyici):
                     return self._yanit(404, {"hata": "Bulunamadı."})
                 try:
                     uzunluk = int(self.headers.get("Content-Length", "0"))
                     if not 0 < uzunluk <= MAX_ISTEK:
                         return self._yanit(413, {"hata": "İstek çok büyük."})
                     istek = json.loads(self.rfile.read(uzunluk).decode("utf-8"))
+                    if self.path == "/ses":
+                        return self._ses(istek)
                     metin = ana.isleyici(str(istek.get("soru", "")), istek.get("resim"))
                     self._yanit(200, {"metin": metin})
                 except ValueError as e:   # beklenen, okunur hatalar (json hatasi da ValueError'dur)
@@ -145,5 +157,5 @@ def sunucu_al():
     global _SUNUCU
     with _SUNUCU_KILIDI:
         if _SUNUCU is None:
-            _SUNUCU = Sunucu(cevapla).baslat()
+            _SUNUCU = Sunucu(cevapla, tts.sentezle).baslat()
         return _SUNUCU

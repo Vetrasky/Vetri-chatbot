@@ -6,7 +6,8 @@ import base64
 import io
 import re
 
-MAX_BELGE = 8000      # modele gonderilecek belge metni siniri (ucretsiz Groq kotasi icin)
+MAX_BELGE = 8000      # her soruda modele gonderilecek belge metni siniri (ucretsiz Groq kotasi icin)
+MAX_SAKLA = 400000    # belgeden bellekte tutulan en fazla metin; soruya uygun kisimlar bunun icinden secilir
 BELGE_TURLERI = ["pdf", "txt", "md"]
 
 
@@ -45,9 +46,45 @@ def belge_metni(ad, veri):
     metin = re.sub(r"\n\s*\n\s*\n+", "\n\n", metin).strip()
     if not metin:
         raise ValueError("Bu dosyadan metin çıkarılamadı (taranmış/resim PDF olabilir).")
-    if len(metin) > MAX_BELGE:
-        return metin[:MAX_BELGE], True
+    if len(metin) > MAX_SAKLA:
+        return metin[:MAX_SAKLA], True
     return metin, False
+
+
+def _kok(kelime):
+    return kelime[:5]   # Turkce ekler yuzunden basit kok: ilk 5 harf
+
+
+def _kelimeler(metin):
+    return {_kok(k) for k in re.findall(r"\w{3,}", metin.lower())}
+
+
+def ilgili_kisim(metin, soru, butce=MAX_BELGE, parca_boyu=1200):
+    """Belge butceden uzunsa: ilk parca + soruyla en cok kelime paylasan parcalar (belge sirasiyla)."""
+    if len(metin) <= butce:
+        return metin
+    parcalar, tampon = [], ""
+    for par in metin.split("\n\n"):
+        if tampon and len(tampon) + len(par) > parca_boyu:
+            parcalar.append(tampon); tampon = ""
+        tampon += ("\n\n" if tampon else "") + par
+        while len(tampon) > parca_boyu * 2:   # cok uzun tek paragraf
+            parcalar.append(tampon[:parca_boyu]); tampon = tampon[parca_boyu:]
+    if tampon:
+        parcalar.append(tampon)
+    sorgu = _kelimeler(soru)
+    puan = [len(sorgu & _kelimeler(p)) for p in parcalar]
+    secili, toplam = {0}, len(parcalar[0])
+    for i in sorted(range(1, len(parcalar)), key=lambda i: -puan[i]):
+        if puan[i] == 0 or toplam + len(parcalar[i]) > butce:
+            continue
+        secili.add(i); toplam += len(parcalar[i])
+    if not any(puan[1:]):   # soruyla eslesen parca yoksa belgenin basindan devam et
+        for i in range(1, len(parcalar)):
+            if toplam + len(parcalar[i]) > butce:
+                break
+            secili.add(i); toplam += len(parcalar[i])
+    return "\n[…]\n".join(parcalar[i] for i in sorted(secili))
 
 
 def kisa_baslik(metin, uzunluk=32):

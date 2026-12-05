@@ -17,8 +17,8 @@ class BelgeTesti(unittest.TestCase):
         self.assertEqual(metin, "Öğrenci şube")
 
     def test_uzun_belge_kesilir(self):
-        metin, kesildi = araclar.belge_metni("uzun.md", ("a" * (araclar.MAX_BELGE + 500)).encode())
-        self.assertEqual(len(metin), araclar.MAX_BELGE)
+        metin, kesildi = araclar.belge_metni("uzun.md", ("a" * (araclar.MAX_SAKLA + 500)).encode())
+        self.assertEqual(len(metin), araclar.MAX_SAKLA)
         self.assertTrue(kesildi)
 
     def test_bos_ve_desteklenmeyen_dosya(self):
@@ -71,6 +71,20 @@ class AramaTesti(unittest.TestCase):
     def test_bulamaz_ve_bos_sorgu(self):
         self.assertFalse(araclar.sohbet_eslesir(self.SOHBET, "fizik"))
         self.assertTrue(araclar.sohbet_eslesir(self.SOHBET, "  "))
+
+
+class IlgiliKisimTesti(unittest.TestCase):
+    def test_kisa_belge_aynen(self):
+        self.assertEqual(araclar.ilgili_kisim("kısa metin", "soru"), "kısa metin")
+
+    def test_soruya_uygun_parca_secilir(self):
+        par = [f"Bölüm {i}. " + ("dolgu " * 150) for i in range(40)]
+        par[27] = "Bölüm 27. Fotosentez klorofil sayesinde güneş ışığını kimyasal enerjiye çevirir. " + "dolgu " * 100
+        metin = "\n\n".join(par)
+        sonuc = araclar.ilgili_kisim(metin, "Fotosentez nasıl çalışır?", butce=4000)
+        self.assertLessEqual(len(sonuc), 4000 + 100)
+        self.assertIn("klorofil", sonuc)
+        self.assertTrue(sonuc.startswith("Bölüm 0."))
 
 
 if __name__ == "__main__":
