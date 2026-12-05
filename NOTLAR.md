@@ -60,7 +60,7 @@ Bu projede:
   ekleniyor, başlığı ilk mesajdan geliyor; son kullanılan en üste çıkıyor. Liste gizli `.vetri_sohbetler.json`
   dosyasında. Belirli butonları CSS ile seçebilmek için `st.container(key=...)` kullandım (Streamlit'e `st-key-...` sınıfı ekliyor).
 - **Hafıza testi:** Hafıza kodunu Streamlit'ten bağımsız `hafiza.py` modülüne taşıdım ki test edilebilsin.
-  `test_hafiza.py` içinde 12 test var (`python -m unittest -v`). Testler ilk çalıştırmada gerçek bir hata buldu:
+  `test_hafiza.py` içinde 87 test var (`python -m unittest -v`). Testler ilk çalıştırmada gerçek bir hata buldu:
   sadece "Kullanıcı" yazan boş bir not filtreden geçiyordu; filtreyi "Kullanıcı kelimesi dışında içerik olmalı" diye düzelttim.
 - **Maskot:** Sohbet ekranında gezinen küçük bir V.E.T.R.I. dronu çizdim. Sadece HTML + CSS animasyonu
   (`@keyframes`): ekranda dolaşıyor, göz kırpıyor, anteni yanıp sönüyor. Model düşünürken köşede durup turuncuya
@@ -81,7 +81,7 @@ Bu projede:
   üretilen başlık kalıyor; uygulama durmuyor.
 - **Arama:** Python'un `lower()` fonksiyonu Türkçe "I" harfini "i" yapıyor (doğrusu "ı"). Bu yüzden "SIRALAMA" araması
   "sıralama"yı bulamıyordu. `tr_kucuk()` fonksiyonuyla I→ı, İ→i dönüşümünü elle yaptım.
-- **Test:** Yeni yardımcı fonksiyonlar için `test_araclar.py` yazdım (şu an toplam 55 test: hafıza, araçlar, görsel, maskot sunucusu). Arayüz akışını (mesaj, yeniden
+- **Test:** Yeni yardımcı fonksiyonlar için `test_araclar.py` yazdım (şu an toplam 87 test: hafıza, araçlar, görsel, maskot sunucusu, doğal ses). Arayüz akışını (mesaj, yeniden
   üret, düzenle, ses, belge, arama, hata durumları) sahte bir Streamlit/Groq ile simüle ederek de denedim.
 - **Fotoğraf yükleme:** Groq'un görsel modeline resimler `content` içinde `image_url` (base64 data URL) olarak gidiyor;
   istek başına en fazla 3 resim. Büyük resimleri Pillow ile 1280 px'e küçültüp JPEG yapıyorum (hız ve kota için).
@@ -147,7 +147,7 @@ Bu projede:
 - [x] Fotoğraf yükleyip "bunda ne var?" deyince model resme göre cevap veriyor
 - [x] + menüsü → Ekran yansıt → sekme seç → turuncu maskot düğmesi → başka sekmeye geç; maskot üstte duruyor, üstüne gelince animasyon yapıyor
 - [x] Maskota tıklayıp soru yazınca cevap hemen maskot penceresinde çıkıyor; sohbet sekmesine dönünce konuşma sohbette de var
-- [x] `python -m unittest -v` → 55 test geçiyor
+- [x] `python -m unittest -v` → 81 test geçiyor
 - [x] Uygulamayı kapatıp açınca kalıcı hafıza duruyor
 - [x] `.env` silinince uygulama çökmüyor, anahtar uyarısı gösteriyor
 - [x] İnternet kapalıyken bağlantı hatası mesajı geliyor
@@ -165,3 +165,30 @@ Bu projede:
 - Ayarlar paneli (dişli düğmesi): vurgu rengi, sesli mod hızı, mikrofon hassasiyeti, robot sesi, maskot, sade animasyon; tarayıcıda saklanır.
 - Sohbetteki görseller piksel boyutuyla kutuya sığdırılır.
 - Sesli mod: sohbet kutusunun solundaki mor dalga düğmesi tam ekran sesli sohbeti açar (dinle → Whisper → cevap → sesli oku). Konuşurken araya girilebilir, Esc kapatır. Cevaplar kısa ve konuşma dilinde istenir; ses tarayıcının Türkçe sesiyle okunur.
+- **Paneller üst üste biniyordu:** Ayarlar, gardırop ve sesli mod birbirinden habersiz açılıyordu. Hepsi tek bir `digerPanelleriKapat()` fonksiyonundan geçiyor: biri açılınca diğerleri kapanıyor.
+- **Ayarlardaki anahtar eski kalıyordu:** Robot sesini sohbet kutusundaki düğmeden kapatınca ayarlar panelindeki anahtar değişmiyordu. Ses durumu tek bir fonksiyonda (`sesAyar`) değişiyor ve açık paneli de güncelliyor; iki yer hep aynı durumu gösteriyor.
+- **Mesaj düğmeleri:** Streamlit mesajları her çalışmada yeniden çizdiği için düğmeleri bir `MutationObserver` ile her bot mesajına yeniden ekliyorum (250 ms gecikmeli). Beğeni, mesaj metninin özetiyle `localStorage`'a yazılıyor; sunucuya gitmiyor.
+- **Sohbeti indirme:** Sayfadaki mesajlardan Markdown üretip `Blob` ile indiriyorum. PDF için kütüphane eklemedim: temiz bir yazdırma sayfası açıp `print()` çağırıyorum, 'PDF olarak kaydet' seçiliyor.
+- **Doğal ses:** Tarayıcının kendi Türkçe sesi robotik kalıyordu. `edge-tts` paketiyle Microsoft'un Türkçe sinir ağı seslerini (Ahmet, Emel) kullandım: `tts.py` metni MP3'e çeviriyor, yerel sunucuya (`/ses`, aynı gizli anahtar ve localhost kuralı) bağladım, tarayıcı `Audio` ile çalıyor. ORION/TITAN erkek sesi, NOVA kadın sesi; hız ve perde karaktere göre ayarlı. Paket ya da internet yoksa tarayıcı sesine düşüyor (60 sn sonra tekrar deniyor). Bu ses akışını `AnalyserNode`'a bağladım: sesli moddaki küre artık kelime tahminine değil sesin gerçek seviyesine ve frekansına tepki veriyor. Ayarlar panelinden 'Tarayıcı sesi' seçilirse metin internete gitmiyor. Testlerde `edge-tts` sahte modülle taklit ediliyor.
+- **İnternette arama:** Groq'un yerleşik `browser_search` aracı yalnızca gpt-oss modellerinde çalışıyor, akış ve kaynak biçimi belgelenmemiş (belgede hep `stream:false`), bu yüzden riskliydi. Bunun yerine Tavily'yi `arama.py` içinde standart `urllib` ile kullandım (yeni paket yok, model değişmiyor). Sonuçlar sistem istemine eklenir, kaynaklar mesajla saklanır ve cevabın altında bağlantı olarak çizilir; yalnızca http(s) adresleri kabul edilir. Anahtar/arama hatasında uyarı verilip aramasız cevaplanır. Sesli okuma ve kopyalama kaynak listesini dışarıda bırakır.
+- **Mesaj düğmeleri:** Kopyala/sesli oku/beğen düğmeleri ikiye katlanıyordu (eski daireli set + yenisi). Yenisini kaldırdım; daireli set kaldı ve "sesli oku" artık doğal sesi kullanıyor.
+- **Öneri çipleri ve kısayollar:** Boş sohbette her karakterin 3 önerisi `st.button` ile gösteriliyor, tıklayınca `bekleyen` üzerinden normal mesaj gibi gidiyor. Kısayollar bileşende; yazı alanındayken `/` normal karakter olarak yazılıyor, sesli mod açıkken kısayollar kapalı.
+- **Notlar/hatırlatıcılar:** `gorevler.py` (saf mantık, test edilebilir) + yan panelde `st.fragment(run_every=30)`; zamanı gelen `st.toast` ile haber verilir. Tarayıcı kapalıyken bildirim çıkmaz, bunu bilerek basit tuttum.
+- **Mobil:** `konumla()` 760 px altında düğmeleri yazı kutusunun üstüne tek sıraya dizer; CSS kenar boşluklarını küçültür, Python maskotunu gizler.
+- **Dayanıklılık:** `cevap_akisi` yalnızca ekrana yarım cevap basılmadıysa ve hata geçiciyse (bağlantı, 429, 5xx) bir kez daha dener. Sohbet/hafıza/görev dosyaları `atomik_yaz` ile yazılır. Kimlik/model hatalarında tekrar denenmez.
+- **CI:** GitHub Actions ile her push'ta testler çalışır.
+- **Belge parçalama:** Belge artık 400.000 karaktere kadar saklanıyor; `ilgili_kisim` her soruda belgeyi ~1200 karakterlik parçalara bölüp soruyla ortak kelime (ilk 5 harf kökü) sayısına göre seçiyor. Gömme/vektör kullanmadım, basit ve ücretsiz kalsın diye.
+- **Hatırlatıcı:** Sohbetteki "N dakika/saat sonra" ve "saat HH:MM" kalıpları `gorevler.hatirlatma_coz` ile çözülüyor; bildirim sesi `components.html` içindeki WebAudio ile çalıyor ve not siliniyor.
+- **Dil:** Cevap dili, Whisper dili, öneri çipleri ve doğal ses (en-US/en-GB sesleri) seçime bağlı. Arayüz yazılarını çevirmedim.
+- **Ses ön-yükleme:** Bir cümle okunurken sonrakinin sesi önceden isteniyor. Karakter başına ses zaten ayrı (ORION/TITAN Ahmet, NOVA Emel); kullanıcının kendi ses seçmesi eklenmedi.
+- **Yapılmayanlar:** Sohbetleri klasörleme eklenmedi (sabitleme ve arama yeterli görüldü).
+- **Dil çevirisi:** Tek tek her yazıyı değiştirmek yerine bileşen, sayfadaki metinleri (ve title/placeholder/aria-label) `ceviri.py` sözlüğüyle tam eşleşmeye göre değiştiriyor; MutationObserver sonradan çizilenleri de çeviriyor, Türkçeye dönünce orijinaller geri konuyor. Maskot penceresi (PiP) ayrı belge olduğu için ona da gözlemci takılıyor. Yeni bir yazı eklenirse `ceviri.SOZLUK`'a eklenmeli; `test_ceviri.py` app.py'deki etiketleri denetliyor.
+- **Düğmeler dar kutuda:** Yazı kutusu 420 px'ten dar ya da düğmeler yan panele taşıyorsa düğmeler kutunun üstüne tek sıra geçiyor. Sabit paneli sütunsuz (harf harf kırılma düzeldi).
+- **Sesli mod ve İngilizce:** Dil English iken sesli mod paneli çevrilir, doğal ses en-US/en-GB sesleriyle konuşur, mikrofon tanıma İngilizce olur; tarayıcı yedek sesi de İngilizce ses arar (S.en bayrağı).
+- **Mesaj düğmeleri (son hali):** kopyala/sesli oku/beğen/beğenme yalnızca yapay zekanın cevaplarında ve cevabın altında (üstte kırpılıyordu); Yeniden üret/Düzenle/Sabitle aynı daireli simge görünümünde, açıklamaları üzerine gelince görünür. Sesli modun açılış cümlesi de dile göre.
+- **Enter kısayolları:** Mesaj düzenlerken Enter = Gönder, not yazarken Enter = Ekle, ses kaydı açıkken Enter = Gönder; Shift+Enter satır atlar. Streamlit değeri blur ile aldığı için tıklama 300 ms gecikmeli.
+- **Düzenleme sonrası ikonlar:** Streamlit aynı mesaj kutusunu başka mesaj için yeniden kullanabildiğinden ikon çubuğu 0,8 sn'de bir kontrol ediliyor (kullanıcı mesajına dönüşürse çubuk kalkar, bot olursa eklenir). Düzenleme alanı yumuşak açılır.
+- **Kaydırma çubukları:** İnce, vurgu renkli ve parlayan; oklar kaldırıldı (hem yan panel hem sohbet).
+- **Kaydırma çubuğu:** Standart `scrollbar-color` Chrome 121+ sürümünde `::-webkit-scrollbar` stilini iptal ediyordu (kullanırken/çubuk sade görünmesinin nedeni); artık yalnızca Firefox için `@supports` içinde. Neon hap biçimli çubuk; üzerine gelince ve sürüklerken daha parlak.
+- **Kaydırma çubuğu (2):** Streamlit kendi scrollbar-width/color değerlerini koyduğu için Chrome özel çubuğu hiç çizmiyordu; stil.css bunları !important ile sıfırlıyor (Streamlit benzeri kuralla simüle edilip doğrulandı).
+- **Kaydırma çubuğu (3):** Dışarı taşan parlama (box-shadow) ve koyu şerit kaldırıldı; çubuk temiz, tema renkli, üzerine gelince açılıyor.

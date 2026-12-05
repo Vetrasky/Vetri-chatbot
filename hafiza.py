@@ -64,12 +64,8 @@ def yukle(yol):
 
 
 def kaydet(yol, notlar):
-    try:
-        with open(yol, "w", encoding="utf-8") as f:
-            json.dump({"notlar": notlar}, f, ensure_ascii=False, indent=2)
-        return True
-    except OSError:
-        return False
+    import gorevler   # yazma yarida kesilirse eski dosya bozulmasin
+    return gorevler.atomik_yaz(yol, {"notlar": notlar})
 
 
 def sistem_ekle(notlar):

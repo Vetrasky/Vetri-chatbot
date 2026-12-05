@@ -23,6 +23,10 @@ from dotenv import load_dotenv
 
 import hafiza
 import araclar
+import arama
+import gorevler
+import tts
+import ceviri
 import gorsel
 import ekran_sunucu
 
@@ -33,14 +37,17 @@ MODEL = os.getenv("MODEL", "openai/gpt-oss-120b").strip()
 MAX_TOKENS = 4096          # gpt-oss once "dusunur"; dusuk limit bos cevaba yol acar
 MAX_GECMIS = 40            # modele gonderilen en fazla mesaj (ucretsiz kota icin)
 MAX_SOHBET = 30            # listede tutulan en fazla sohbet
+DIL_EK = "\n\nThe user chose English: always reply in English, whatever language the character instructions are written in."
 SESLI_EK = ("\n\nŞu an kullanıcıyla SESLİ konuşuyorsun: cevabın yüksek sesle okunacak. Kısa ve doğal konuşma dilinde yaz "
             "(en fazla 3-4 cümle; kullanıcı daha fazlasını istemedikçe). Markdown, liste, tablo, kod bloğu, bağlantı ve emoji kullanma.")
+TAVILY_KEY = os.getenv("TAVILY_API_KEY", "").strip()                      # internet aramasi (istege bagli)
 SES_MODEL = os.getenv("SES_MODEL", "whisper-large-v3-turbo").strip()       # konusmayi yaziya cevirir
 BASLIK_MODEL = os.getenv("BASLIK_MODEL", "openai/gpt-oss-20b").strip()     # sohbet basligi icin kucuk/hizli model
 GORSEL_MODEL = os.getenv("GORSEL_MODEL", "qwen/qwen3.8-27b").strip()       # fotograf / ekran goruntusu anlayan model
 KLASOR = Path(__file__).parent
 HAFIZA_DOSYA = KLASOR / ".vetri_hafiza.json"      # kalici hafiza (gizli, arayuzde gorunmez)
 SOHBET_DOSYA = KLASOR / ".vetri_sohbetler.json"   # sohbet listesi
+GOREV_DOSYA = KLASOR / ".vetri_gorevler.json"     # notlar ve hatirlaticilar
 DUSUNME_RENGI = "255,170,30"   # eski HUD'daki "DUSUNUYOR" turuncusu
 
 # ================== KARAKTERLER (system prompt) ==================
@@ -52,6 +59,7 @@ KARAKTERLER = {
     "ORION": {
         "renk": "0,210,255",
         "karsilama": "Merhaba, ben ORION. Acele etmeden birlikte öğreniriz. Neyi merak ediyorsun?",
+        "oneriler": ["Yapay zekâ nedir, sıfırdan anlat", "Python'a nereden başlamalıyım?", "Bana basit bir örnekle bir konu öğret"],
         "prompt": (
             "V.E.T.R.I. sisteminin ORION modusu: sabırlı ve sıcak bir mentör. Türkçe konuşursun. "
             "Kullanıcıyı asla yargılamazsın; konuları adım adım, basitten karmaşığa doğru anlatırsın. "
@@ -62,6 +70,7 @@ KARAKTERLER = {
     "NOVA": {
         "renk": "0,255,150",
         "karsilama": "Selam, ben NOVA. Bugün neyi çözüyoruz?",
+        "oneriler": ["Bana bir şaka yap", "Bugün ne öğrenelim?", "Yaratıcı bir proje fikri ver"],
         "prompt": (
             "V.E.T.R.I. sisteminin NOVA modusu: esprili, enerjik bir asistan. Türkçe konuşursun. "
             "Cevapların doğru ve işe yarar olur ama araya hafif espriler ve kelime oyunları katarsın. "
@@ -72,6 +81,7 @@ KARAKTERLER = {
     "TITAN": {
         "renk": "180,120,255",
         "karsilama": "TITAN çevrimiçi. Derse başlıyoruz. Sorunu net şekilde yaz.",
+        "oneriler": ["Bugün için bir çalışma planı çıkar", "Hatalı kodumu birlikte düzeltelim", "Beni bir konuda sına"],
         "prompt": (
             "V.E.T.R.I. sisteminin TITAN modusu: disiplinli ve ciddi bir hoca. Türkçe konuşursun. "
             "Lafı dolandırmazsın; cevaplarını net, düzenli ve madde madde verirsin. "
@@ -87,16 +97,19 @@ def sohbetleri_yukle():
         with open(SOHBET_DOSYA, "r", encoding="utf-8") as f:
             liste = json.load(f).get("sohbetler", [])
         return [s for s in liste if s.get("id") and isinstance(s.get("mesajlar"), list)][:MAX_SOHBET]
-    except (FileNotFoundError, json.JSONDecodeError, OSError, AttributeError):
+    except (FileNotFoundError, OSError, AttributeError):
+        return []
+    except json.JSONDecodeError:
+        try:
+            os.replace(SOHBET_DOSYA, str(SOHBET_DOSYA) + ".bozuk")   # bozuk dosya sonraki kayitta ezilmesin
+        except OSError:
+            pass
         return []
 
 
 def sohbetleri_kaydet():
-    try:
-        with open(SOHBET_DOSYA, "w", encoding="utf-8") as f:
-            json.dump({"sohbetler": st.session_state.sohbetler[:MAX_SOHBET]}, f, ensure_ascii=False, indent=2)
-    except OSError:
-        pass  # kaydedilemezse de bu oturumda calismaya devam eder
+    # kaydedilemezse de bu oturumda calismaya devam eder; yazma yarida kesilirse eski dosya bozulmaz
+    gorevler.atomik_yaz(SOHBET_DOSYA, {"sohbetler": st.session_state.sohbetler[:MAX_SOHBET]})
 
 
 # ================== OTURUM DURUMU ==================
@@ -115,6 +128,9 @@ VARSAYILAN = {
     "arama_canli": "",       # sohbet arama kutusunun her tusta guncellenen degeri
     "arac_son_n": None,      # bilesenden gelen son istegin numarasi (ayni istek iki kez islenmesin)
     "ses_istek": None,       # mikrofondan gelen kayit: {"bayt","ad"}
+    "gorevler": None,        # [{"id","metin","vakit"?,"bildirildi"}] notlar ve hatirlaticilar
+    "dil": "Türkçe",         # arayuz disi dil: cevap/ses dili
+    "web_ara": False,        # internette ara anahtari
     "yapistirmalar": [],     # sohbet kutusuna yapistirilan uzun metinler (sonraki mesajla gider)
 }
 for anahtar, deger in VARSAYILAN.items():
@@ -122,6 +138,8 @@ for anahtar, deger in VARSAYILAN.items():
         st.session_state[anahtar] = deger
 if st.session_state.sohbetler is None:
     st.session_state.sohbetler = sohbetleri_yukle()
+if st.session_state.gorevler is None:
+    st.session_state.gorevler = gorevler.yukle(GOREV_DOSYA)
 if "notlar" not in st.session_state:
     st.session_state.notlar = hafiza.yukle(HAFIZA_DOSYA)   # kalici hafiza, tum karakterlerde ortak
 
@@ -277,6 +295,13 @@ def tekrar_dene():
     st.session_state.tekrar = True
 
 
+ONERI_EN = ["Explain AI to me from scratch", "Give me a study plan for today", "Quiz me on a topic"]
+
+
+def oneri_sec(metin):
+    st.session_state.bekleyen = metin
+
+
 def duzenle_ac():
     st.session_state.duzenle = True
     st.session_state.duzenle_metin = son_kullanici_mesaji()
@@ -343,12 +368,96 @@ def balon(rol, metin, isim=None, gorsel_sayisi=0, ek_sayisi=0):
     return f'<span class="etiket-bot m-bot">{isim or st.session_state.karakter}</span>\n\n{metin}'
 
 
+# ================== NOTLAR VE HATIRLATICILAR ==================
+BIP_JS = ("<script>try{const a=new AudioContext();[880,1175].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();"
+          "o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.18;g.gain.setValueAtTime(.0001,t);"
+          "g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.start(t);o.stop(t+.18)})}catch(e){}</script>")
+
+
+def gorev_ekle():
+    kayit = gorevler.ekle(st.session_state.gorevler, st.session_state.get("gorev_metin", ""), int(st.session_state.get("gorev_dk", 0) or 0))
+    if kayit:
+        gorevler.kaydet(GOREV_DOSYA, st.session_state.gorevler)
+    st.session_state.gorev_metin = ""
+
+
+def gorev_sil(gid):
+    gorevler.sil(st.session_state.gorevler, gid)
+    gorevler.kaydet(GOREV_DOSYA, st.session_state.gorevler)
+
+
+def hatirlat():
+    """Zamani gelen hatirlaticilari bildirir (30 sn'de bir kontrol edilir)."""
+    gelen = gorevler.vadesi_gelenler(st.session_state.gorevler)
+    for g in gelen:
+        st.toast(f"⏰ {g['metin']}", icon="⏰")
+        gorevler.sil(st.session_state.gorevler, g["id"])   # hatirlatildiktan sonra silinir
+    if gelen:
+        gorevler.kaydet(GOREV_DOSYA, st.session_state.gorevler)
+        components.html(BIP_JS, height=0)
+
+
+@st.fragment(run_every=30)
+def gorev_paneli():
+    hatirlat()
+    st.text_input("Not ya da hatırlatıcı", key="gorev_metin", placeholder="Örn. ödevi gönder", label_visibility="collapsed")
+    st.number_input("Kaç dakika sonra hatırlat (0 = sadece not)", min_value=0, max_value=1440, step=5, key="gorev_dk")
+    st.button("Ekle", key="gorev_ekle_btn", on_click=gorev_ekle)
+    for g in st.session_state.gorevler:
+        sol, sag = st.columns([6, 1], gap="small")
+        saat = time.strftime("%H:%M", time.localtime(g["vakit"])) if g.get("vakit") else ""
+        sol.markdown(f'{"⏰ " + saat + " · " if saat else ""}{html.escape(g["metin"])}', unsafe_allow_html=True)
+        sag.button("✕", key=f"gsil_{g['id']}", on_click=gorev_sil, args=(g["id"],), help="Sil")
+    if not st.session_state.gorevler:
+        st.caption("Henüz not yok.")
+
+
+def sabit_degistir(i):
+    m = aktif_mesajlar()
+    if 0 <= i < len(m):
+        m[i]["sabit"] = not m[i].get("sabit")
+        sohbetleri_kaydet()
+
+
+def ic_panel():
+    """Acik sohbette kelime arama ve sabitlenen mesajlar."""
+    st.text_input("Bu sohbette ara", key="ic_ara", placeholder="Kelime…", label_visibility="collapsed")
+    m = aktif_mesajlar()
+    sorgu = (st.session_state.get("ic_ara") or "").strip().lower()
+    if sorgu:
+        bulunan = [(i, x) for i, x in enumerate(m) if sorgu in x["content"].lower()]
+        st.caption(f"{len(bulunan)} eşleşme")
+        for _, x in bulunan[:8]:
+            k = x["content"]; n = k.lower().index(sorgu)
+            st.markdown(f'<div class="ic-sonuc"><b>{"SEN" if x["role"] == "user" else x.get("mod", "BOT")}</b> … {html.escape(k[max(0, n - 40):n + 80])} …</div>', unsafe_allow_html=True)
+    sabitler = [(i, x) for i, x in enumerate(m) if x.get("sabit")]
+    st.markdown("**Sabitlenenler**" if sabitler else "_Sabitlenmiş mesaj yok._")
+    for i, x in sabitler:
+        st.markdown(f'<div class="ic-sonuc">{html.escape(x["content"][:110])}…</div>', unsafe_allow_html=True)
+        st.button("Sabiti kaldır", key=f"sabit_kaldir_{i}", on_click=sabit_degistir, args=(i,))
+
+
+def ozet_paneli():
+    sohbetler = st.session_state.sohbetler
+    tum = [m for s in sohbetler for m in s["mesajlar"]]
+    kullanici = [m for m in tum if m["role"] == "user"]
+    st.caption(f"{len(sohbetler)} sohbet · {len(kullanici)} mesajın · {len(tum) - len(kullanici)} cevap")
+    sayac = {}
+    for m in tum:
+        if m["role"] == "assistant":
+            sayac[m.get("mod", "?")] = sayac.get(m.get("mod", "?"), 0) + 1
+    for ad, n in sorted(sayac.items(), key=lambda x: -x[1]):
+        st.caption(f"{ad}: {n} cevap")
+    st.caption(f"Kayıtlı hafıza notu: {len(st.session_state.notlar)} · Toplam kelime: {sum(len(m['content'].split()) for m in tum)}")
+
+
 # ================== YAN PANEL ==================
 with st.sidebar:
     # gorunmez bilesen: sohbet kutusundaki "+" / mikrofon dugmelerini ve maskotu ust sayfaya yerlestirir
     with st.container(key="arac_kutu"):
         _sunucu = ekran_sunucu.sunucu_al()
-        arac = EKRAN_BILESENI(port=_sunucu.port, token=_sunucu.token, ekler=ekler_bilgisi(), key="arac", default=None)
+        arac = EKRAN_BILESENI(port=_sunucu.port, token=_sunucu.token, ekler=ekler_bilgisi(),
+                            ceviri=ceviri.paket() if st.session_state.dil == "English" else None, key="arac", default=None)
     if arac and arac.get("n") != st.session_state.arac_son_n:
         st.session_state.arac_son_n = arac.get("n")
         if arac_isle(arac):
@@ -375,6 +484,15 @@ with st.sidebar:
         sol.button(s["baslik"], key=f"ac_{s['id']}", on_click=sohbet_sec, args=(s["id"],),
                    type="primary" if s["id"] == st.session_state.aktif_id else "secondary")
         sag.button("✕", key=f"sil_{s['id']}", on_click=sohbet_sil, args=(s["id"],), help="Sohbeti sil")
+    with st.expander("📝 Notlar ve hatırlatıcılar"):
+        gorev_paneli()
+    with st.expander("🔎 Sohbette ara · 📌 Sabitler"):
+        ic_panel()
+    with st.expander("📊 Kullanım özeti"):
+        ozet_paneli()
+    st.selectbox("Dil / Language", ["Türkçe", "English"], key="dil")
+    tts.DIL = "en" if st.session_state.dil == "English" else "tr"
+    st.toggle("🌐 İnternette ara", key="web_ara", help="Açıkken her mesaj için güncel web sonuçları aranır, kaynaklar cevabın altında listelenir.")
     st.caption(f"Model: {MODEL}")
 
 
@@ -411,14 +529,17 @@ def dusunme_ayari(model):
     return {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else None
 
 
-def cevap_akisi(mesajlar, sistem_promptu, alan, belge):
+def cevap_akisi(mesajlar, sistem_promptu, alan, belge, web_eki=""):
     """Karakter talimati + kalici hafiza + (varsa) belge + sohbet gecmisini modele gonderir;
     cevabi kelime kelime `alan`a yazar. Dondurur: (tam_cevap, None) ya da (None, hata_mesaji)."""
     if not API_KEY:
         return None, ANAHTAR_YOK
-    sistem = sistem_promptu + hafiza.sistem_ekle(st.session_state.notlar)
+    soru = next((m["content"] for m in reversed(mesajlar) if m["role"] == "user"), "")
+    sistem = sistem_promptu + hafiza.sistem_ekle(st.session_state.notlar) + web_eki
+    if st.session_state.dil == "English":
+        sistem += DIL_EK
     if belge:
-        sistem += (f'\n\nKULLANICININ YÜKLEDİĞİ BELGE ("{belge["ad"]}"):\n"""\n{belge["metin"]}\n"""\n'
+        sistem += (f'\n\nKULLANICININ YÜKLEDİĞİ BELGE ("{belge["ad"]}"):\n"""\n{araclar.ilgili_kisim(belge["metin"], soru)}\n"""\n'
                    "Sorular bu belgeyle ilgiliyse cevabını belgeye dayandır; belgede olmayan bir şeyi "
                    "belgede varmış gibi söyleme.")
     gecmis, gorselli = gorsel.mesaj_paketi(mesajlar[-MAX_GECMIS:], st.session_state.gorsel_depo)
@@ -426,11 +547,25 @@ def cevap_akisi(mesajlar, sistem_promptu, alan, belge):
     if gorselli:
         sistem += gorsel.GORSEL_KURALI
     paket = [{"role": "system", "content": sistem}] + gecmis
+    for deneme in range(2):   # gecici hatada (baglanti, 429, 5xx) bir kez daha dene; yarim cevap varsa tekrar denenmez
+        try:
+            return _akis_oku(paket, model, alan)
+        except Exception as e:  # uygulama cokmesin
+            gecici = isinstance(e, (groq.APIConnectionError, groq.RateLimitError)) or (
+                isinstance(e, groq.APIStatusError) and e.status_code >= 500)
+            if deneme == 0 and gecici and not getattr(e, "yazildi", False):
+                time.sleep(1.5)
+                continue
+            return None, hata_mesaji(e, model)
+
+
+def _akis_oku(paket, model, alan):
+    """Tek deneme. Hata olursa istisnayi yukari verir (yazildi=True: ekrana yarim cevap basildi)."""
+    tam = ""
     try:
         akis = istemci_al(API_KEY).chat.completions.create(
             model=model, max_tokens=MAX_TOKENS, messages=paket, extra_body=dusunme_ayari(model), stream=True,
         )
-        tam = ""
         for parca in akis:
             if not parca.choices:
                 continue
@@ -445,8 +580,9 @@ def cevap_akisi(mesajlar, sistem_promptu, alan, belge):
         if not tam:
             return None, "Model boş cevap döndürdü. Mesajı tekrar gönderin."
         return tam, None
-    except Exception as e:  # uygulama cokmesin
-        return None, hata_mesaji(e, model)
+    except Exception as e:
+        e.yazildi = bool(tam)
+        raise
 
 
 def sesi_yaziya_cevir(veri, ad="ses.webm"):
@@ -455,7 +591,7 @@ def sesi_yaziya_cevir(veri, ad="ses.webm"):
         return None, ANAHTAR_YOK
     try:
         sonuc = istemci_al(API_KEY).audio.transcriptions.create(
-            file=(ad, veri), model=SES_MODEL, language="tr")
+            file=(ad, veri), model=SES_MODEL, language="en" if st.session_state.dil == "English" else "tr")
         metin = (getattr(sonuc, "text", "") or "").strip()
         if not metin:
             return None, "Ses anlaşılamadı. Biraz daha yüksek sesle tekrar deneyin."
@@ -492,6 +628,17 @@ mesajlar = aktif_mesajlar()
 if not mesajlar:
     with st.chat_message("assistant"):
         st.markdown(balon("assistant", K["karsilama"]), unsafe_allow_html=True)
+    if not st.session_state.bekleyen:
+        for i, oneri in enumerate(ONERI_EN if st.session_state.dil == "English" else K["oneriler"]):
+            st.button(oneri, key=f"oneri_{i}", on_click=oneri_sec, args=(oneri,))
+
+def kaynak_html(kaynaklar):
+    if not kaynaklar:
+        return ""
+    return '\n\n<div class="kaynaklar"><b>Kaynaklar</b>' + "".join(
+        f'<a href="{html.escape(k["url"], quote=True)}" target="_blank" rel="noopener noreferrer">[{i}] {html.escape(k["baslik"])}</a>'
+        for i, k in enumerate(kaynaklar, 1)) + '</div>'
+
 
 def mesaj_goster(m):
     """Bir mesaji balon olarak cizer; bu oturumdaki fotograf/ekran goruntuleri kucuk resim olarak eklenir."""
@@ -504,7 +651,7 @@ def mesaj_goster(m):
             '<img class="va-onizleme" alt="Ekran görüntüsü" width="%d" height="%d" style="width:%dpx;height:%dpx" src="%s">'
             % (*gorsel.sigdir(j), *gorsel.sigdir(j), gorsel.veri_url(j)) for j in resimler) + '</div>'
     # resim ve metin kartlari balonla ayni blokta: kutunun icinde, tam sigarak durur
-    st.markdown(balon(m["role"], m["content"], m.get("mod"), m.get("gorsel", 0), len(m.get("ek", []))) + ("\n\n" + ekler if ekler else ""),
+    st.markdown(balon(m["role"], m["content"], m.get("mod"), m.get("gorsel", 0), len(m.get("ek", []))) + kaynak_html(m.get("kaynak")) + ("\n\n" + ekler if ekler else ""),
                 unsafe_allow_html=True)
 
 
@@ -537,9 +684,11 @@ if not istek and not tekrar and mesajlar and mesajlar[-1]["role"] == "assistant"
         a.button("Gönder", key="duzenle_gonder_btn", on_click=duzenle_gonder, type="primary")
         b.button("İptal", key="duzenle_iptal_btn", on_click=duzenle_iptal)
     else:
-        a, b, _ = st.columns([1.3, 1, 4])
-        a.button("↻ Yeniden üret", key="yeniden_btn", on_click=yeniden_uret)
-        b.button("✎ Düzenle", key="duzenle_btn", on_click=duzenle_ac)
+        a, b, c, _ = st.columns([1, 1, 1, 10], gap="small")
+        a.button("↻", key="yeniden_btn", on_click=yeniden_uret, help="Yeniden üret")
+        b.button("✎", key="duzenle_btn", on_click=duzenle_ac, help="Düzenle")
+        c.button("📌", key="sabit_btn_acik" if mesajlar[-1].get("sabit") else "sabit_btn", on_click=sabit_degistir,
+                 args=(len(mesajlar) - 1,), help="Sabiti kaldır" if mesajlar[-1].get("sabit") else "Sabitle")
 elif not istek and not tekrar and mesajlar and mesajlar[-1]["role"] == "user":
     # onceki cevap hata verdiyse (orn. yeniden uretirken kota doldu) cevapsiz kalan mesaj icin
     st.button("↻ Tekrar dene", key="tekrar_btn", on_click=tekrar_dene)
@@ -552,7 +701,20 @@ def yanit_uret(yeni_mesaj, yeni_sohbet_mi):
         alan.markdown(balon("assistant", '<span class="yaziyor">yazıyor<span>.</span><span>.</span>'
                                          '<span>.</span></span>'), unsafe_allow_html=True)
         hud.markdown(hud_html("dusunuyor"), unsafe_allow_html=True)
-        cevap, hata = cevap_akisi(mesajlar, K["prompt"] + (SESLI_EK if sesli_istek else ""), alan, aktif_belge())
+        kaynaklar, web_eki = [], ""
+        hat = gorevler.hatirlatma_coz(son_kullanici_mesaji()) if yeni_mesaj else None
+        if hat:   # "10 dakika sonra su icmemi hatirlat" -> otomatik hatirlatici
+            kayit = gorevler.ekle(st.session_state.gorevler, hat[0], hat[1])
+            gorevler.kaydet(GOREV_DOSYA, st.session_state.gorevler)
+            web_eki += (f'\n\nSİSTEM: Kullanıcının isteğiyle "{hat[0]}" için hatırlatıcı saat '
+                        f'{time.strftime("%H:%M", time.localtime(kayit["vakit"]))} için kuruldu. Cevabında bunu kısaca onayla.')
+        if st.session_state.web_ara:
+            try:
+                kaynaklar = arama.ara(son_kullanici_mesaji(), TAVILY_KEY)
+                web_eki = arama.prompt_eki(kaynaklar)
+            except ValueError as e:
+                st.session_state.uyari = str(e)   # arama olmadan normal cevap verilir
+        cevap, hata = cevap_akisi(mesajlar, K["prompt"] + (SESLI_EK if sesli_istek else ""), alan, aktif_belge(), web_eki)
         hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
         if hata:
             alan.error(hata)
@@ -565,8 +727,11 @@ def yanit_uret(yeni_mesaj, yeni_sohbet_mi):
         if eklenen or silinen:
             hafiza.kaydet(HAFIZA_DOSYA, st.session_state.notlar)   # sessizce; arayuzde gosterilmez
         cevap = cevap or "Tamam."
-        alan.markdown(balon("assistant", cevap), unsafe_allow_html=True)
-        mesajlar.append({"role": "assistant", "content": cevap, "mod": st.session_state.karakter})
+        yeni_m = {"role": "assistant", "content": cevap, "mod": st.session_state.karakter}
+        if kaynaklar:
+            yeni_m["kaynak"] = kaynaklar
+        alan.markdown(balon("assistant", cevap) + kaynak_html(kaynaklar), unsafe_allow_html=True)
+        mesajlar.append(yeni_m)
 
     s = aktif_sohbet()
     if s and not s.get("akilli_baslik"):

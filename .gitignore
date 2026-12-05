@@ -6,3 +6,5 @@ __pycache__/
 .streamlit/secrets.toml
 .vetri_hafiza.json
 .vetri_sohbetler.json
+.vetri_*
+*.tmp

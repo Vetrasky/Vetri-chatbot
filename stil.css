@@ -222,3 +222,43 @@ body.vetri-mk .maskot:not(.mk-js){display:none}
 .ek-metin{margin-top:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(var(--acc),.3);background:rgba(var(--acc),.06);
   font-size:13px;line-height:1.4;color:#9fb3cc;white-space:pre-wrap;word-break:break-word}
 .ek-metin b{color:rgb(var(--acc));font-weight:600}
+.kaynaklar{margin-top:10px;padding-top:8px;border-top:1px solid rgba(var(--acc),.25);display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.kaynaklar b{color:rgb(var(--acc));font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.kaynaklar a{color:#9fb3cc;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kaynaklar a:hover{color:rgb(var(--acc));text-decoration:underline}
+[class*="st-key-oneri_"] button{border-radius:999px!important;padding:6px 16px!important;min-height:0!important;width:auto!important;
+  border:1px solid rgba(var(--acc),.4)!important;background:rgba(var(--acc),.07)!important;color:#c7d6ea!important;font-size:14px!important;transition:all .2s}
+[class*="st-key-oneri_"] button:hover{background:rgba(var(--acc),.18)!important;box-shadow:0 0 14px rgba(var(--acc),.35);transform:translateY(-1px)}
+@media (max-width:760px){
+  [data-testid="stMainBlockContainer"],.block-container{padding-left:12px!important;padding-right:12px!important}
+  .maskot:not(.mk-js){display:none!important}
+  [data-testid="stChatMessage"]{padding:10px 12px 14px!important}
+  [class*="st-key-oneri_"] button{font-size:13px!important}
+}
+.ic-sonuc{font-size:12.5px;line-height:1.4;color:#9fb3cc;padding:4px 0;border-bottom:1px solid rgba(var(--acc),.12);word-break:break-word}
+.ic-sonuc b{color:rgb(var(--acc));font-weight:600;font-size:11px;letter-spacing:.08em}
+[data-testid="stMain"] .stButton button,[data-testid="stMain"] .stButton button p{white-space:nowrap!important;word-break:keep-all!important}
+[data-testid="stSidebar"] .ic-sonuc,[data-testid="stSidebar"] .stCaption{word-break:normal;overflow-wrap:anywhere}
+/* yeniden uret / duzenle / sabitle: mesaj altindaki daireli simge dugmeleri (mesaj kutusu ikonlariyla ayni gorunum) */
+[class*="st-key-yeniden_btn"] button,[class*="st-key-duzenle_btn"] button,[class*="st-key-sabit_btn"] button{
+  width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;padding:0!important;border-radius:50%!important;
+  display:flex;align-items:center;justify-content:center;font-size:14px!important;color:#9fb3cc!important;
+  background:rgba(8,18,36,.85)!important;border:1px solid rgba(var(--acc),.3)!important;box-shadow:none!important;transition:transform .15s,color .15s,border-color .15s}
+[class*="st-key-yeniden_btn"] button:hover,[class*="st-key-duzenle_btn"] button:hover,[class*="st-key-sabit_btn"] button:hover{
+  color:rgb(var(--acc))!important;border-color:rgb(var(--acc))!important;transform:scale(1.12)}
+[class*="st-key-sabit_btn_acik"] button{color:rgb(var(--acc))!important;border-color:rgb(var(--acc))!important;background:rgba(var(--acc),.2)!important}
+/* kaydirma cubuklari: ozel tasarim. Standart scrollbar-color Chrome'da ::-webkit-scrollbar'i devre disi biraktigi icin yalnizca Firefox'ta kullanilir */
+/* Streamlit kendi scrollbar-width/color degerlerini koyuyor; Chrome bunlar varken ozel cubugu hic cizmez: sifirla */
+@supports selector(::-webkit-scrollbar){*,*::before,*::after{scrollbar-width:auto!important;scrollbar-color:auto!important}}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:rgba(var(--acc),.6) rgba(6,14,28,.6)}}
+*::-webkit-scrollbar{width:12px!important;height:12px!important;background:transparent!important}
+*::-webkit-scrollbar-track{border-radius:12px;background:rgba(var(--acc),.06)!important;box-shadow:none}
+*::-webkit-scrollbar-thumb{min-height:48px;border-radius:12px;border:3px solid transparent;background-clip:padding-box;
+  background:linear-gradient(90deg,rgba(var(--acc),.45),rgba(var(--acc),.9) 50%,rgba(var(--acc),.45))!important;box-shadow:none}
+*::-webkit-scrollbar-thumb:hover{border-width:2px;
+  background:linear-gradient(90deg,rgba(var(--acc),.7),rgba(255,255,255,.9) 50%,rgba(var(--acc),.7))!important}
+*::-webkit-scrollbar-thumb:active{border-width:1px;background:linear-gradient(90deg,rgba(var(--acc),.9),#fff 50%,rgba(var(--acc),.9))!important}
+*::-webkit-scrollbar-button,*::-webkit-scrollbar-corner{display:none!important;width:0;height:0}
+/* duzenleme alani yumusak acilsin (ani sicrama olmasin) */
+[data-testid="stMain"] [data-testid="stTextArea"]{animation:duz-ac .22s ease-out}
+@keyframes duz-ac{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
