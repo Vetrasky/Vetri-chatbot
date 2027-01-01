@@ -694,7 +694,7 @@ elif not istek and not tekrar and mesajlar and mesajlar[-1]["role"] == "user":
     st.button("↻ Tekrar dene", key="tekrar_btn", on_click=tekrar_dene)
 
 
-def yanit_uret(yeni_mesaj, yeni_sohbet_mi):
+def yanit_uret(yeni_mesaj):
     """Asistan cevabini akarak uretir, hafizayi ve sohbet listesini gunceller."""
     with st.chat_message("assistant"):
         alan = st.empty()
@@ -702,27 +702,30 @@ def yanit_uret(yeni_mesaj, yeni_sohbet_mi):
                                          '<span>.</span></span>'), unsafe_allow_html=True)
         hud.markdown(hud_html("dusunuyor"), unsafe_allow_html=True)
         kaynaklar, web_eki = [], ""
-        hat = gorevler.hatirlatma_coz(son_kullanici_mesaji()) if yeni_mesaj else None
+        # Basarisiz ilk denemeyi yeniden uretmeden ayir: tamamlanan istegi tekrar kurma.
+        son = mesajlar[-1]
+        hat = gorevler.hatirlatma_coz(son["content"]) if yeni_mesaj or son.get("hatirlatma_bekliyor") else None
         if hat:   # "10 dakika sonra su icmemi hatirlat" -> otomatik hatirlatici
-            kayit = gorevler.ekle(st.session_state.gorevler, hat[0], hat[1])
-            gorevler.kaydet(GOREV_DOSYA, st.session_state.gorevler)
+            kayit = gorevler.ekle([], hat[0], hat[1])   # cevap tamamlanana kadar sadece taslak
             web_eki += (f'\n\nSİSTEM: Kullanıcının isteğiyle "{hat[0]}" için hatırlatıcı saat '
                         f'{time.strftime("%H:%M", time.localtime(kayit["vakit"]))} için kuruldu. Cevabında bunu kısaca onayla.')
         if st.session_state.web_ara:
             try:
                 kaynaklar = arama.ara(son_kullanici_mesaji(), TAVILY_KEY)
-                web_eki = arama.prompt_eki(kaynaklar)
+                web_eki += arama.prompt_eki(kaynaklar)
             except ValueError as e:
                 st.session_state.uyari = str(e)   # arama olmadan normal cevap verilir
         cevap, hata = cevap_akisi(mesajlar, K["prompt"] + (SESLI_EK if sesli_istek else ""), alan, aktif_belge(), web_eki)
         hud.markdown(hud_html("hazir"), unsafe_allow_html=True)
         if hata:
-            alan.error(hata)
-            if yeni_mesaj:
-                st.session_state.gorsel_depo.pop(mesajlar.pop().get("gid"), None)   # tekrar gonderilebilir
-            if yeni_sohbet_mi and not mesajlar:
-                sohbet_sil(st.session_state.aktif_id)
-            return
+            if hat:
+                son["hatirlatma_bekliyor"] = True
+            st.session_state.uyari = hata
+            st.rerun()   # mesaj ve ekleri koru, Tekrar dene dugmesini hemen goster
+        if hat:
+            son.pop("hatirlatma_bekliyor", None)
+            st.session_state.gorevler.append(kayit)
+            gorevler.kaydet(GOREV_DOSYA, st.session_state.gorevler)
         cevap, eklenen, silinen = hafiza.etiketleri_isle(cevap, st.session_state.notlar)
         if eklenen or silinen:
             hafiza.kaydet(HAFIZA_DOSYA, st.session_state.notlar)   # sessizce; arayuzde gosterilmez
@@ -751,8 +754,7 @@ if istek:
     gorseller = st.session_state.bekleyen_gorseller[:gorsel.MAX_RESIM]   # + menusunden eklenen fotograflar
     ekler = list(st.session_state.yapistirmalar)                          # yapistirilan uzun metinler
     st.session_state.bekleyen_gorseller, st.session_state.yapistirmalar = [], []
-    yeni_sohbet_mi = st.session_state.aktif_id is None
-    if yeni_sohbet_mi:
+    if st.session_state.aktif_id is None:
         # ilk mesajla birlikte sohbet listeye eklenir; gecici basligi ilk mesajdan gelir
         yeni = {"id": str(time.time_ns()), "baslik": araclar.kisa_baslik(istek),
                 "mesajlar": st.session_state.taslak}
@@ -772,6 +774,6 @@ if istek:
     mesajlar.append(kullanici_mesaji)
     with st.chat_message("user"):
         mesaj_goster(kullanici_mesaji)
-    yanit_uret(yeni_mesaj=True, yeni_sohbet_mi=yeni_sohbet_mi)
+    yanit_uret(yeni_mesaj=True)
 elif tekrar and mesajlar:
-    yanit_uret(yeni_mesaj=False, yeni_sohbet_mi=False)
+    yanit_uret(yeni_mesaj=False)
